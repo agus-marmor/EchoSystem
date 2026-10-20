@@ -14,7 +14,6 @@ services:
         - action: sync
           path: ./web
           target: /app
-          initial_sync: true
           ignore:
             - node_modules/
             - .next/
