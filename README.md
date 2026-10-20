@@ -1,35 +1,122 @@
-# EchoSystem
+## Local development with Docker
 
-## Local development
+Docker provides Node.js, application dependencies, and MongoDB.
+You do not need to install Node.js or MongoDB on your computer.
 
-### Requirements
-- Docker Desktop running with Linux containers
-- VS Code with Microsoft’s Dev Containers extension
+### One-time setup
 
-### Start
-From the repository root in a host terminal:
+1. Install Docker Desktop. Complete any requested WSL updates or restarts.
+2. Open Docker Desktop and wait for the engine to start.
+   On Windows, use Linux containers.
+3. Install VS Code and Microsoft's **Dev Containers** extension.
+4. Clone the repository and open its folder:
 
+   ```powershell
+   git clone https://github.com/agus-marmor/EchoSystem.git
+   cd EchoSystem
+   ```
+
+   If you already cloned it, use your existing checkout.
+
+### Start the applications
+
+In a terminal on your computer, from the repository root:
+
+```powershell
 docker compose up --build --watch
+```
 
-Then open the repository in VS Code and select:
-Dev Containers: Reopen in Container
+Leave this terminal running. The first startup takes longer because
+Docker downloads images and installs dependencies.
 
-Wait for dependency installation to finish.
+This starts:
+- Next.js web application
+- Express API
+- MongoDB with persistent local storage
 
-### Develop
-Edit files under /workspace in the Dev Container.
-Keep Compose Watch running in the host terminal.
+### Open the development environment
+
+1. Open the repository folder in VS Code.
+2. Press **Ctrl+Shift+P**.
+3. Select **Dev Containers: Reopen in Container**.
+4. Wait for the initial dependency installation to finish.
+
+VS Code should show **EchoSystem Development** in the bottom-left corner.
+The repository is available at `/workspace`.
+
+Edit frontend files in `/workspace/web` and backend files in
+`/workspace/api`. Changes are saved to your computer. Keep Compose Watch
+running in your host terminal so frontend changes reach the web container.
+
+### Verify the setup
 
 - Web: http://localhost:3000
 - API health: http://localhost:5000/health
-- MongoDB: accessible internally to the API as mongo:27017
 
-### Stop
-Press Ctrl+C in the Compose Watch terminal.
-MongoDB data persists in its Docker volume.
+The health endpoint should return:
 
-Do not run docker compose down -v unless intentionally deleting local data.
+```json
+{"status":"ok","database":"connected"}
+```
 
-### Windows troubleshooting
-If reopening in the Dev Container fails with a Wayland socket error,
-disable “Dev Containers: Mount Wayland Socket” in VS Code User settings.
+Change visible text in `web/src/app/page.tsx` and save.
+The browser should update automatically.
+
+MongoDB is available to the API at `mongo:27017` inside Docker.
+Each teammate has their own local database.
+
+### Frontend checks
+
+Run these in the Dev Container terminal:
+
+```bash
+cd /workspace/web
+npm run lint
+npx next typegen
+npx tsc --noEmit
+npm run build
+```
+These checks will also run automatically on pull requests in the future (not implemented yet).  Run them locally when needed to catch errors before pushing.
+
+
+### Stop development
+
+Press **Ctrl+C** in the host terminal running Compose Watch.
+MongoDB data remains in its Docker volume.
+
+Do not run `docker compose down -v` unless you intend to delete local
+data and dependency volumes.
+
+### Troubleshooting
+
+#### Docker cannot connect to the engine
+Open Docker Desktop and wait until the engine is running.
+
+#### Port 3000 or 5000 is already allocated
+Check running containers:
+
+```powershell
+docker ps
+```
+
+Stop an older EchoSystem container using that port before retrying.
+Do not stop unrelated containers.
+
+#### Dev Container fails with a Wayland or Ubuntu socket error
+In Windows VS Code User settings, disable
+**Dev Containers: Mount Wayland Socket**, then run
+**Dev Containers: Rebuild and Reopen in Container**.
+
+#### VS Code cannot find dependencies
+Confirm you opened the project in **EchoSystem Development** and that
+dependency installation finished. Use **Dev Containers: Show Container
+Log** to inspect setup errors.
+
+#### Frontend edits do not appear
+Confirm Compose Watch is still running in the host terminal and that
+you are editing files under `/workspace/web`.
+
+#### Docker reports echosystem-dev-1 as an orphan
+The editor container is defined in `.devcontainer/compose.yaml`.
+Commands using only the root Compose file may report it as an orphan.
+Do not use `--remove-orphans` while using the Dev Container.
