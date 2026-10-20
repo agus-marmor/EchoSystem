@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build web development image
+        run: docker build --pull -f web/Dockerfile.dev -t echosystem-web-ci ./web
+
+      - name: Lint
+        run: docker run --rm echosystem-web-ci npm run lint
+
+      - name: Generate route types and check TypeScript
+        run: |
+          docker run --rm echosystem-web-ci sh -c \
+            "npx next typegen && npx tsc --noEmit"
+
+      - name: Production build
+        run: docker run --rm echosystem-web-ci npm run build
+
+  api:
+    name: API image and syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build API development image
+        run: docker build --pull -f api/Dockerfile.dev -t echosystem-api-ci ./api
+
+      - name: Check API entry point syntax
+        run: docker run --rm echosystem-api-ci node --check index.js
+
+  compose:
+    name: Compose configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate application configuration
+        run: docker compose config --quiet
+
+      - name: Validate Dev Container configuration
+        run: |
+          docker compose \
+            -f compose.yaml \
+            -f .devcontainer/compose.yaml \
+            config --quiet

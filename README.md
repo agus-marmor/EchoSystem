@@ -76,7 +76,7 @@ npx next typegen
 npx tsc --noEmit
 npm run build
 ```
-These checks will also run automatically on pull requests in the future (not implemented yet).  Run them locally when needed to catch errors before pushing.
+These checks will also run automatically on pull requests.  Run them locally when needed to catch errors before pushing.
 
 
 ### Stop development
