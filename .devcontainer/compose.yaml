@@ -1,0 +1,13 @@
+services:
+  dev:
+    image: node:24-trixie-slim
+    command: sleep infinity
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - editor_web_modules:/workspace/web/node_modules
+      - editor_api_modules:/workspace/api/node_modules
+
+volumes:
+  editor_web_modules:
+  editor_api_modules:

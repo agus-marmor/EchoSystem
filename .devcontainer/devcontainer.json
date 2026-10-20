@@ -1,0 +1,22 @@
+{
+    "name": "EchoSystem Development",
+    "dockerComposeFile": [
+        "../compose.yaml",
+        "compose.yaml"
+    ],
+    "service": "dev",
+    "runServices": [
+        "dev"
+    ],
+    "workspaceFolder": "/workspace",
+    "shutdownAction": "none",
+    "postCreateCommand": "npm --prefix web ci && npm --prefix api ci",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "dbaeumer.vscode-eslint",
+                "esbenp.prettier-vscode"
+            ]
+        }
+    }
+}
