@@ -50,6 +50,7 @@ services:
     image: mongo:8.0
     volumes:
       - mongo_data:/data/db
+      - ./database:/database:ro
     healthcheck:
       test:
         - CMD
