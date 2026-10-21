@@ -1,1 +1,3 @@
-// example for login page
+export default function LoginPage() {
+  return <main>Login page</main>;
+}
