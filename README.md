@@ -20,6 +20,9 @@ You do not need to install Node.js or MongoDB on your computer.
 
 ### Start the applications
 
+Before first startup, configure `api/.env` using the
+[API environment guide](api/README.md#environment-configuration).
+
 In a terminal on your computer, from the repository root:
 
 ```powershell
@@ -33,6 +36,7 @@ This starts:
 - Next.js web application
 - Express API
 - MongoDB with persistent local storage
+- Mailpit development email inbox: http://localhost:8025
 
 ### Open the development environment
 
