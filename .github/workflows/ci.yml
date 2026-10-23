@@ -50,6 +50,8 @@ jobs:
 
       - name: Check API entry point syntax
         run: docker run --rm echosystem-api-ci node --check index.js
+      - name: Create example API environment for Compose validation
+        run: cp api/.env.example api/.env
 
   compose:
     name: Compose configuration
