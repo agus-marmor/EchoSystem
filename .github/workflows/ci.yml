@@ -40,6 +40,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    services:
+      mongo:
+        image: mongo:8.0
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'quit(db.adminCommand(\"ping\").ok ? 0 : 1)'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+      mailpit:
+        image: axllent/mailpit:latest
+
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,6 +63,11 @@ jobs:
       - name: Check API entry point syntax
         run: docker run --rm echosystem-api-ci node --check server.js
 
+      - name: Run API integration tests
+        run: |
+          docker run --rm \
+            --network "${{ job.services.mongo.network }}" \
+            echosystem-api-ci npm test
 
   compose:
     name: Compose configuration
