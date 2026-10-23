@@ -4,6 +4,7 @@ import cors from "cors";
 import { toNodeHandler} from "better-auth/node";
 import { auth, authMongoClient } from "./auth.js";
 import meRouter from "./routes/me.js";
+import profileRouter from "./routes/profile.js";
 
 const app = express();
 const port = Number(process.env.PORT || 5000);
@@ -16,6 +17,7 @@ app.use(cors({
 app.all("/api/auth/*splat", toNodeHandler(auth)); // Handle all /api/auth/* requests with better-auth
 app.use(express.json());
 app.use("/api/me", meRouter);
+app.use("/api/profile", profileRouter);
 
 app.get("/health", (req, res) => {
     const connected = mongoose.connection.readyState === 1;
