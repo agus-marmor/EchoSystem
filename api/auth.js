@@ -42,6 +42,7 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
+    sendOnSignIn: false,
     autoSignInAfterVerification: false,
     expiresIn: 3600, // 1 hour
     sendVerificationEmail: async ({ user, url }) => {

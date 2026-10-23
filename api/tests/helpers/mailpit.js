@@ -13,7 +13,7 @@ async function getJson(path) {
     return response.json();
 }
 
-export async function waitForEmail(recipient, timeoutMs = 15000) {
+export async function waitForEmail(recipient, { subject, timeoutMs = 15000 } = {}) {
     const deadline = Date.now() + timeoutMs;
 
     while (Date.now() < deadline) {
@@ -23,13 +23,16 @@ export async function waitForEmail(recipient, timeoutMs = 15000) {
 
         const result = await getJson(`/api/v1/search?${query}`);
 
-        const message = result.messages?.find((message) =>
-            message.To?.some(
+        const message = result.messages?.find((message) => {
+            const recipientMatches = message.To?.some(
                 (address) =>
                     typeof address.Address === "string" &&
                     address.Address.toLowerCase() === recipient.toLowerCase()
-            )
-        );
+            );
+
+            return recipientMatches &&
+                (subject === undefined || message.Subject === subject);
+        });
 
         if (message) {
             return getJson(`/api/v1/message/${message.ID}`);

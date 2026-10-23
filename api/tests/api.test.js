@@ -222,4 +222,87 @@ test("authentication lifecycle and profile onboarding", { // First time setup of
     .set("Cookie", cookieHeader);
 
   assert.equal(afterLogout.status, 401);
+  // Create an active session to verify password reset revokes it.
+  const loginBeforeReset = await request(app)
+    .post("/api/auth/sign-in/email")
+    .set("Origin", origin)
+    .send({ email, password });
+
+  assert.equal(loginBeforeReset.status, 200);
+  assert.ok(loginBeforeReset.headers["set-cookie"]?.length);
+
+  const oldSessionCookie = loginBeforeReset.headers["set-cookie"]
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ");
+
+  const resetRequest = await request(app)
+    .post("/api/auth/request-password-reset")
+    .set("Origin", origin)
+    .send({
+      email,
+      redirectTo: `${origin}/reset-password`,
+    });
+
+  assert.equal(resetRequest.status, 200);
+
+  const resetMessage = await waitForEmail(email, {
+    subject: "Reset your password",
+  });
+
+  const resetLink = resetMessage.Text.match(/https?:\/\/[^\s]+/)?.[0];
+  assert.ok(resetLink, "Reset email must contain a link");
+
+  const resetUrl = new URL(resetLink);
+  assert.equal(resetUrl.origin, process.env.BETTER_AUTH_URL);
+  assert.ok(resetUrl.pathname.startsWith("/api/auth/reset-password/"));
+
+  // Follow the backend link without requesting the frontend page.
+  const resetRedirect = await request(app)
+    .get(resetUrl.pathname + resetUrl.search);
+
+  assert.equal(resetRedirect.status, 302);
+
+  const destination = new URL(resetRedirect.headers.location);
+  assert.equal(destination.origin, origin);
+  assert.equal(destination.pathname, "/reset-password");
+
+  const token = destination.searchParams.get("token");
+  assert.ok(token, "Reset redirect must contain a token");
+
+  const newPassword = "Replacement-Test-Password-953!";
+
+  const reset = await request(app)
+    .post("/api/auth/reset-password")
+    .set("Origin", origin)
+    .send({ token, newPassword });
+
+  assert.equal(reset.status, 200);
+  assert.equal(reset.body.status, true);
+
+  const revokedSession = await request(app)
+    .get("/api/me")
+    .set("Cookie", oldSessionCookie);
+
+  assert.equal(revokedSession.status, 401);
+
+  const oldPasswordLogin = await request(app)
+    .post("/api/auth/sign-in/email")
+    .set("Origin", origin)
+    .send({ email, password });
+
+  assert.equal(oldPasswordLogin.status, 401);
+
+  const newPasswordLogin = await request(app)
+    .post("/api/auth/sign-in/email")
+    .set("Origin", origin)
+    .send({ email, password: newPassword });
+
+  assert.equal(newPasswordLogin.status, 200);
+
+  const reusedToken = await request(app)
+    .post("/api/auth/reset-password")
+    .set("Origin", origin)
+    .send({ token, newPassword: "Another-Test-Password-064!" });
+
+  assert.equal(reusedToken.status, 400);
 });
