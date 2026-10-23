@@ -1,0 +1,33 @@
+import express from "express";
+import mongoose from "mongoose";
+import cors from "cors";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./auth.js";
+import meRouter from "./routes/me.js";
+import profileRouter from "./routes/profile.js";
+
+const app = express();
+
+app.use(
+  cors({
+    origin: process.env.WEB_ORIGIN || "http://localhost:3000",
+    credentials: true,
+  })
+);
+
+app.all("/api/auth/*splat", toNodeHandler(auth));
+
+app.use(express.json());
+app.use("/api/me", meRouter);
+app.use("/api/profile", profileRouter);
+
+app.get("/health", (req, res) => {
+  const connected = mongoose.connection.readyState === 1;
+
+  res.status(connected ? 200 : 503).json({
+    status: connected ? "ok" : "unavailable",
+    database: connected ? "connected" : "disconnected",
+  });
+});
+
+export default app;

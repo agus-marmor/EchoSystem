@@ -49,7 +49,7 @@ jobs:
         run: docker build --pull -f api/Dockerfile.dev -t echosystem-api-ci ./api
 
       - name: Check API entry point syntax
-        run: docker run --rm echosystem-api-ci node --check index.js
+        run: docker run --rm echosystem-api-ci node --check server.js
       - name: Create example API environment for Compose validation
         run: cp api/.env.example api/.env
 
