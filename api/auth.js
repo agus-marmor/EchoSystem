@@ -28,6 +28,17 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: true,
     autoSignIn: false,
+    resetPasswordTokenExpiresIn: 3600, // 1 hour
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({user, url}) => {
+      void sendEmail({
+        to: user.email,
+        subject: "Reset your password",
+        text: `Reset your password using this link:\n\n${url}\n\nIf you did not request this, ignore this email.`,
+      }).catch((error) => {
+        console.error("Failed to send reset password email:", error);
+      });
+    }
   },
   emailVerification: {
     sendOnSignUp: true,
