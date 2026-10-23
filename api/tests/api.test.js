@@ -17,6 +17,15 @@ before(async () => {
     "echosystem_test",
     "Tests must use the test database"
   );
+  await mongoose.connection.collection("profiles").createIndex(
+    { username: 1 },
+    { unique: true, name: "unique_username" }
+  );
+
+  await mongoose.connection.collection("profiles").createIndex(
+    { userId: 1 },
+    { unique: true, name: "unique_user_profile" }
+  );
 });
 
 after(async () => {
@@ -53,7 +62,7 @@ test("profile creation requires authentication", async () => {
   assert.equal(response.body.error, "Unauthorized");
 });
 
-test("registration, verification, login, and logout", {
+test("authentication lifecycle and profile onboarding", { // First time setup of a user, including email verification and profile creation.
   timeout: 30000,
 }, async (t) => {
   const email = `auth-${randomUUID()}@example.com`;
@@ -76,7 +85,11 @@ test("registration, verification, login, and logout", {
       await database.collection("account").deleteMany({
         userId: { $in: references },
       });
+      await database.collection("profiles").deleteMany({
+        userId: user._id,
+      });
       await database.collection("user").deleteOne({ _id: user._id });
+
     }
   });
 
@@ -148,6 +161,53 @@ test("registration, verification, login, and logout", {
   assert.equal(me.body.user.email, email);
   assert.equal(me.body.user.emailVerified, true);
 
+  const missingProfile = await request(app)
+    .get("/api/profile/me")
+    .set("Cookie", cookieHeader);
+
+  assert.equal(missingProfile.status, 404);
+
+  const username = `test_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
+
+  const createdProfile = await request(app)
+    .post("/api/profile")
+    .set("Origin", origin)
+    .set("Cookie", cookieHeader)
+    .send({
+      username,
+      displayName: "Integration Test",
+      userId: "000000000000000000000999",
+    });
+
+  assert.equal(createdProfile.status, 201);
+  assert.equal(createdProfile.body.profile.username, username);
+
+  // The backend must use the session identity, not the submitted userId.
+  assert.equal(
+    createdProfile.body.profile.userId,
+    user._id.toString()
+  );
+
+  const retrievedProfile = await request(app)
+    .get("/api/profile/me")
+    .set("Cookie", cookieHeader);
+
+  assert.equal(retrievedProfile.status, 200);
+  assert.equal(
+    retrievedProfile.body.profile._id,
+    createdProfile.body.profile._id
+  );
+
+  const duplicateProfile = await request(app)
+    .post("/api/profile")
+    .set("Origin", origin)
+    .set("Cookie", cookieHeader)
+    .send({
+      username: `${username}_2`,
+      displayName: "Second Profile",
+    });
+
+  assert.equal(duplicateProfile.status, 409);
   const logout = await request(app)
     .post("/api/auth/sign-out")
     .set("Origin", origin)
