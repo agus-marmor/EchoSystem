@@ -50,8 +50,7 @@ jobs:
 
       - name: Check API entry point syntax
         run: docker run --rm echosystem-api-ci node --check server.js
-      - name: Create example API environment for Compose validation
-        run: cp api/.env.example api/.env
+
 
   compose:
     name: Compose configuration
@@ -62,7 +61,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
+      - name: Create example API environment for Compose validation
+        run: cp api/.env.example api/.env
       - name: Validate application configuration
         run: docker compose config --quiet
 
