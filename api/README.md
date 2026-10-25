@@ -209,17 +209,7 @@ The Better Auth handler must be mounted before `express.json()`.
 MongoDB validators enforce database constraints. Mongoose models support
 application queries and validation. Keep their definitions consistent.
 
-## Production configuration
+## Production
 
-The current email transport targets local Mailpit. Before deployment:
-
-- Configure a real email provider, SMTP authentication, and appropriate TLS.
-- Configure and verify the sender address/domain.
-- Store production secrets in Azure configuration.
-- Set the deployed backend URL and allowed frontend origin.
-- Register the deployed Google callback URL.
-- Verify session cookies work across the Vercel frontend and Azure backend.
-- Complete Expo redirect, session storage, and authentication testing.
-- Test real verification and reset email delivery.
-
-Mailpit is a development inbox and does not deliver production emails.
+See the [production deployment guide](DEPLOYMENT.md) for server access,
+configuration, updates, logs, and rollback.
