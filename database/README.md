@@ -26,31 +26,30 @@ Stores friend requests and accepted or rejected relationships.
 
 MongoDB does not automatically enforce that referenced profiles exist.
 
-## Apply schemas
+## Database setup
 
-With MongoDB running, execute from the repository root in a host terminal:
+Local Docker Compose runs db-setup after MongoDB becomes healthy.
+The API starts only after setup completes successfully.
+
+Setup creates collections, applies MongoDB validators, and creates
+indexes for the registered models. It can be rerun without deleting data.
+
+To run setup manually:
 
 ```powershell
-docker compose exec mongo mongosh --quiet --file /database/schemas/profiles.js
-docker compose exec mongo mongosh --quiet --file /database/schemas/friendships.js
+docker compose run --rm db-setup
 ```
 
-These scripts create collections or update their validators and ensure
-the indexes exist. Existing documents are not automatically repaired.
+Definitions are maintained in:
 
-## Collection and index setup
+- api/models/: Mongoose models and indexes
+- api/database/validators.js: MongoDB validators
+- api/scripts/db-setup.js: setup command
 
-With the local API container running, execute from the repository root:
+Production setup runs explicitly during deployment using an account
+with the required permissions. The API runtime account remains readWrite.
 
-```bash
-docker compose exec api npm run db:setup
-```
-
-The command creates missing model collections and declared indexes.
-It can be rerun and does not remove existing indexes or modify validators.
-
-MongoDB validators still require the scripts in database/schemas.
-Demo seeding remains a separate operation.
+Demo seeding is separate and is never run automatically.
 
 ## Load development sample data
 
@@ -88,8 +87,9 @@ Type `exit` to leave the shell.
 
 ## Persistence
 
-Schema and seed files are version-controlled; database contents are not.
-You all must apply the schemas and run the seed yourselves.
+Database definitions and seed scripts are version-controlled;
+database contents are not. Local setup runs automatically through Compose.
+Each developer loads optional demo data separately.
 
-Container recreation preserves data in the named volume.
-Running `docker compose down -v` deletes local data and dependency volumes.
+Container recreation preserves data in named volumes.
+Running docker compose down -v deletes local data and dependency volumes.

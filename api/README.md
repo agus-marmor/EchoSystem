@@ -158,8 +158,8 @@ trimmed and must contain 1–80 characters.
 | `404` | Current user has no profile |
 | `409` | Username taken or user already has a profile |
 
-Apply the profile schema and indexes before using these endpoints.
-See the [database guide](../database/README.md) for schema and seed commands.
+Local Compose applies collection validators and indexes before the API starts.
+See the [database guide](../database/README.md) for setup and optional demo data.
 
 ## Testing
 
@@ -191,6 +191,7 @@ Automated coverage includes:
 - Password reset and rejection of the old password
 - Reset token reuse rejection
 - Session revocation after password reset
+- Friendship pair generation and self-request rejection
 
 Mailpit lets tests inspect generated emails without sending real messages.
 Tests clean up their user, profile, account, and session records.
@@ -210,7 +211,9 @@ delivery require separate manual verification.
 | `routes/` | EchoSystem-specific endpoints |
 | `models/` | Mongoose models |
 | `tests/` | API integration tests and helpers |
-| `../database/` | MongoDB validators, indexes, and seed scripts |
+| `database/validators.js` | MongoDB collection validators |
+| `scripts/db-setup.js` | Create collections, apply validators, and create indexes |
+| `../database/` | Database documentation and optional demo seeds |
 
 The Better Auth handler must be mounted before `express.json()`.
 

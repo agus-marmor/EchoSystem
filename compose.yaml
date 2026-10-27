@@ -47,6 +47,8 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
 
   mongo:
     image: mongo:8.0
@@ -102,6 +104,21 @@ services:
           path: ./mobile/app/Dockerfile.dev
     volumes:
       - mobile_expo_home:/root/.expo
+
+  db-setup:
+    build:
+      context: ./api
+      dockerfile: Dockerfile.dev
+    command: ["npm", "run", "db:setup"]
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/echosystem
+    volumes:
+      - ./api:/app:ro
+      - api_node_modules:/app/node_modules
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
 
 volumes:
   web_node_modules:
