@@ -37,7 +37,7 @@ jobs:
 
   api:
     name: API image and syntax
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 15
 
     services:
