@@ -51,6 +51,20 @@ with the required permissions. The API runtime account remains readWrite.
 
 Demo seeding is separate and is never run automatically.
 
+## Collection and index setup
+
+With the local API container running, execute from the repository root:
+
+```bash
+docker compose exec api npm run db:setup
+```
+
+The command creates missing model collections and declared indexes.
+It can be rerun and does not remove existing indexes or modify validators.
+
+MongoDB validators still require the scripts in database/schemas.
+Demo seeding remains a separate operation.
+
 ## Load development sample data
 
 ```powershell
