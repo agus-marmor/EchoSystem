@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { before, after, test } from "node:test";
+import { beforeAll, afterAll, test } from "vitest";
 import mongoose from "mongoose";
 import request from "supertest";
 import app from "../app.js";
@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { waitForEmail } from "./helpers/mailpit.js";
 
-before(async () => {
+beforeAll(async () => {
   await authMongoClient.connect();
   await mongoose.connect(process.env.MONGODB_URI);
 
@@ -28,7 +28,7 @@ before(async () => {
   );
 });
 
-after(async () => {
+afterAll(async () => {
   await mongoose.disconnect();
   await authMongoClient.close();
 });
@@ -71,7 +71,7 @@ test("authentication lifecycle and profile onboarding", { // First time setup of
   const database = authMongoClient.db();
 
   // Clean up only this test's user and associated accounts/sessions.
-  t.after(async () => {
+  t.onTestFinished(async () => {
     assert.equal(database.databaseName, "echosystem_test");
 
     const user = await database.collection("user").findOne({ email });

@@ -163,11 +163,19 @@ See the [database guide](../database/README.md) for schema and seed commands.
 
 ## Testing
 
+API integration tests use Vitest as the test runner and Supertest
+to send requests directly to the Express application.
 With MongoDB and Mailpit running, execute in the Dev Container terminal:
 
 ```bash
 cd /workspace/api
 npm test
+```
+
+To rerun tests automatically while editing:
+
+```bash
+npm run test:watch
 ```
 
 Tests load `test.env.example` and use the separate `echosystem_test`
