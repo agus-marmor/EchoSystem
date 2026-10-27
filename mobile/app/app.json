@@ -19,6 +19,12 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4dc2a2a5-b256-49f1-9137-e6c9131584c6"
+      }
+    },
+    "owner": "danielrangosch"
   }
 }
