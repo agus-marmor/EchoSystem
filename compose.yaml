@@ -71,8 +71,41 @@ services:
     ports:
       - "127.0.0.1:8025:8025"
 
+  # Mobile
+  mobile:
+    profiles: ["mobile"]
+    build:
+      context: ./mobile/app
+      dockerfile: Dockerfile.dev
+    ports:
+      - "8081:8081"
+    stdin_open: true
+    tty: true
+    develop:
+      watch:
+        - action: sync
+          path: ./mobile/app
+          target: /app
+          ignore:
+            - node_modules/
+            - .expo/
+            - .git/
+            - .env*
+            - package.json
+            - package-lock.json
+            - Dockerfile.dev
+        - action: rebuild
+          path: ./mobile/app/package.json
+        - action: rebuild
+          path: ./mobile/app/package-lock.json
+        - action: rebuild
+          path: ./mobile/app/Dockerfile.dev
+    volumes:
+      - mobile_expo_home:/root/.expo
+
 volumes:
   web_node_modules:
   web_next:
   api_node_modules:
   mongo_data:
+  mobile_expo_home:
