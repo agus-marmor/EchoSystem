@@ -7,7 +7,8 @@
     "dev": "nodemon --legacy-watch server.js",
     "start": "node server.js",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "db:setup": "node scripts/db-setup.js"
   },
   "keywords": [],
   "author": "",

@@ -13,8 +13,8 @@ Unique indexes:
 - `username`: one profile per username
 - `userId`: one profile per authentication user
 
-Authentication is not implemented yet. Demo `userId` values are
-placeholder ObjectIds.
+Authentication is managed by Better Auth. Real profiles reference
+authentication user IDs; demo userId values are placeholder ObjectIds.
 
 ### friendships
 Stores friend requests and accepted or rejected relationships.
@@ -37,6 +37,20 @@ docker compose exec mongo mongosh --quiet --file /database/schemas/friendships.j
 
 These scripts create collections or update their validators and ensure
 the indexes exist. Existing documents are not automatically repaired.
+
+## Collection and index setup
+
+With the local API container running, execute from the repository root:
+
+```bash
+docker compose exec api npm run db:setup
+```
+
+The command creates missing model collections and declared indexes.
+It can be rerun and does not remove existing indexes or modify validators.
+
+MongoDB validators still require the scripts in database/schemas.
+Demo seeding remains a separate operation.
 
 ## Load development sample data
 
