@@ -35,8 +35,8 @@ export const auth = betterAuth({
         to: user.email,
         subject: "Reset your password",
         text: `Reset your password using this link:\n\n${url}\n\nIf you did not request this, ignore this email.`,
-      }).catch((error) => {
-        console.error("Failed to send reset password email:", error);
+      }).catch(() => {
+        console.error("Authentication email failed: password reset.");
       });
     }
   },
@@ -50,8 +50,8 @@ export const auth = betterAuth({
         to: user.email,
         subject: "Verify your email",
         text: `Please verify your email by clicking the following link: ${url}`,
-      }).catch((error) => {
-        console.error("Failed to send verification email:", error);
+      }).catch(() => {
+        console.error("Authentication email failed: email verification.");
       });
     }
   },

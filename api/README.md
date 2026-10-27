@@ -192,6 +192,7 @@ Automated coverage includes:
 - Reset token reuse rejection
 - Session revocation after password reset
 - Friendship pair generation and self-request rejection
+- Verification and password-reset delivery failures are caught without logging sensitive error details
 
 Mailpit lets tests inspect generated emails without sending real messages.
 Tests clean up their user, profile, account, and session records.
