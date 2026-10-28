@@ -38,6 +38,17 @@ This starts:
 - MongoDB with persistent local storage
 - Mailpit development email inbox: http://localhost:8025
 
+##In case of this error:
+"additional privileges requested: pass "--allow=fs.read=mobile\\app\\Dockerfile.dev" to grant requested privileges" 
+Run these commands:
+- docker build -t echosystem-mobile -f ./mobile/app/Dockerfile.dev ./mobile/app
+- docker compose up -d --no-build mobile
+- docker compose watch --no-up mobile
+
+Then: 
+- cd to the root folder. Example: (cd C:\Users\deran\Echosystem)
+- docker compose logs --follow --tail 80 mobile
+
 ### Open the development environment
 
 1. Open the repository folder in VS Code.
