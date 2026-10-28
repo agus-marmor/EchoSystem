@@ -38,7 +38,7 @@ This starts:
 - MongoDB with persistent local storage
 - Mailpit development email inbox: http://localhost:8025
 
-##In case of this error:
+### In case of this error:
 "additional privileges requested: pass "--allow=fs.read=mobile\\app\\Dockerfile.dev" to grant requested privileges" 
 Run these commands:
 - docker build -t echosystem-mobile -f ./mobile/app/Dockerfile.dev ./mobile/app
