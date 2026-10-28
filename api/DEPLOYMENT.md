@@ -222,3 +222,17 @@ so document recovery has not yet been verified.
 
 Scheduled backups, retention rules, and recovery testing with populated
 data remain follow-up work.
+
+## Deployment verification
+
+- API health and authentication health endpoints respond over HTTPS.
+- Unauthenticated /api/me returns HTTP 401.
+- A temporary Atlas record survived API container recreation and was removed.
+- Git history scan: 52 commits scanned; no secrets detected.
+- Production image secret scan: no findings.
+- Production profiles and friendships contained no demo data.
+- Manual backup restored collection validators and indexes successfully.
+
+The initial backup contained no documents. Recovery of populated data
+and scheduled backups remain follow-up work.
+Secret scans reduce risk but do not guarantee that every secret is absent.
