@@ -259,3 +259,18 @@ data remain follow-up work.
 The initial backup contained no documents. Recovery of populated data
 and scheduled backups remain follow-up work.
 Secret scans reduce risk but do not guarantee that every secret is absent.
+
+## Deployment credential rotation
+
+1. Generate a new dedicated deployment SSH key.
+2. Add its public key to the VM's authorized_keys, keeping the old key.
+3. Verify the new key connects and can run sudo -n docker.
+4. Replace DEPLOY_SSH_KEY in the production GitHub environment.
+5. Verify a successful deployment using the new key.
+6. Remove the old public key from authorized_keys.
+
+If the VM's SSH host key changes, verify the replacement through a
+trusted VM console before updating DEPLOY_KNOWN_HOSTS.
+
+Application credentials are rotated in api.env on the VM.
+Recreate the API container afterward and verify API health.
