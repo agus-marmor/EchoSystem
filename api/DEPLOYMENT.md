@@ -74,6 +74,29 @@ https://api.echosystem.social/api/auth/callback/google
 Keep credentials outside Git and Docker images.
 Recreate the API container after changing environment variables.
 
+
+## Automatic deployment
+
+After a push to master passes all CI checks, GitHub Actions builds
+the production API image and publishes it to GitHub Container Registry,
+tagged with the commit SHA.
+
+The deployment job uses the production GitHub environment and a
+dedicated SSH key to connect to Oracle. Production application secrets
+remain in /home/ubuntu/echosystem/api.env.
+
+scripts/deploy-api.sh replaces the API container, checks local health
+and public HTTPS endpoints, and restores the previous container if
+deployment verification fails.
+
+Deployments cause brief downtime and run one at a time.
+Database validators, indexes, and migrations remain explicit steps.
+
+Inspect deployment results in the GitHub Actions workflow logs.
+The manual deployment and rollback instructions below remain available
+for recovery.
+
+
 ## Deploy an update
 
 From the repository root on your development machine:
