@@ -89,23 +89,31 @@ Google sign-in uses the same local authentication system as email/password.
 Account linking is a separate operation; clients should not merge users
 based solely on matching email addresses.
 
-### Sessions and profile setup
+### Sessions and profiles
 
-Protected endpoints verify the session on the backend.
+Profiles are created automatically when users register through
+email/password or first sign in with Google.
 
-After authentication, users create a profile by choosing a unique username
-and display name. The backend derives the authentication user ID from the
-session, rather than trusting an ID submitted by the client.
+The initial username is derived from the email prefix, normalized to
+lowercase letters, numbers, and underscores. Invalid short prefixes
+use a fallback, and collisions receive a random suffix.
 
-Browser requests to the API must include cookies, for example:
+Existing profiles and user edits are preserved on subsequent logins.
+If a profile is missing, the backend attempts to create it before
+issuing a new session.
+
+Users can edit their profile through PATCH /api/profile/me.
+Ownership is derived from the authenticated session.
+
+Browser requests must include cookies:
 
 ```js
-fetch("http://localhost:5000/api/me", {
+fetch("http://localhost:5000/api/profile/me", {
   credentials: "include",
 });
 ```
 
-Mobile authentication integration has not yet been verified.
+Mobile authentication integration still requires separate verification.
 
 ## API endpoints
 
@@ -133,30 +141,54 @@ Do not log or commit returned session tokens.
 | GET | `/health` | Check API and database connectivity |
 | GET | `/api/me` | Read authenticated user information |
 | GET | `/api/profile/me` | Read the authenticated user's profile |
-| POST | `/api/profile` | Create the authenticated user's profile |
+| POST | `/api/profile` | Legacy profile creation; deprecated for new clients |
+| PATCH | `/api/profile/me` | Update the authenticated user's profile |
 
-Profile creation accepts:
+### Profile updates
+
+PATCH /api/profile/me accepts any nonempty subset of:
+
+| Field | Rules |
+|---|---|
+| username | 3–30 lowercase letters, numbers, or underscores; must be unique |
+| displayName | 1–80 characters after trimming |
+| bio | String up to 500 characters |
+| avatarUrl | HTTP/HTTPS URL without embedded credentials, up to 2048 characters |
+| favoriteGenres | Up to 10 genres, each 1–50 characters after trimming; case-insensitive duplicates rejected |
+
+Usernames are trimmed and lowercased. An empty string clears bio or
+avatarUrl; an empty array clears favoriteGenres.
+
+Example:
 
 ```json
 {
   "username": "music_fan",
-  "displayName": "Music Fan"
+  "displayName": "Music Fan",
+  "bio": "Discovering new albums.",
+  "favoriteGenres": ["Jazz", "Latin Rock"]
 }
 ```
 
-Usernames are trimmed and converted to lowercase. They must contain
-3–30 lowercase letters, numbers, or underscores. Display names are
-trimmed and must contain 1–80 characters.
+Profile updates require a verified email. Unknown fields and attempts
+to change internal IDs, ownership, or timestamps return HTTP 400.
+
+A taken username returns HTTP 409. Changing a username preserves the
+profile ID and existing friendship references.
+
+POST /api/profile remains available for compatibility.
+New clients should retrieve the automatically created profile and use
+PATCH for changes.
 
 | Status | Profile endpoint meaning |
 |---|---|
-| `200` | Profile retrieved |
-| `201` | Profile created |
-| `400` | Invalid input |
+| `200` | Profile retrieved or updated |
+| `201` | Profile created through the legacy POST endpoint |
+| `400` | Invalid input, unsupported fields, or attempted internal-field changes |
 | `401` | Authentication required |
-| `403` | Email verification required for creation |
-| `404` | Current user has no profile |
-| `409` | Username taken or user already has a profile |
+| `403` | Email verification required for creation or updates |
+| `404` | Profile not found |
+| `409` | Username taken, or profile already exists when using legacy POST |
 
 Local Compose applies collection validators and indexes before the API starts.
 See the [database guide](../database/README.md) for setup and optional demo data.
@@ -183,16 +215,17 @@ database. The setup refuses a different configured MongoDB URI.
 
 Automated coverage includes:
 
+- Automatic profile creation and email-prefix username allocation
+- Username collisions and concurrent profile creation
+- Profile updates, validation, optional-field clearing, and username conflicts
+- Rejection of ownership and internal-field changes
+- Preservation of profile edits across logins
+- Recovery of missing profiles during login
 - Database health and unauthenticated access rejection
-- Registration and email verification
-- Login and logout
-- Profile creation, retrieval, and duplicate prevention
-- Session identity overriding a submitted profile user ID
-- Password reset and rejection of the old password
-- Reset token reuse rejection
-- Session revocation after password reset
+- Registration, email verification, login, and logout
+- Password reset, token reuse rejection, and session revocation
+- Email delivery failure handling without sensitive logs
 - Friendship pair generation and self-request rejection
-- Verification and password-reset delivery failures are caught without logging sensitive error details
 
 Mailpit lets tests inspect generated emails without sending real messages.
 Tests clean up their user, profile, account, and session records.
@@ -215,6 +248,7 @@ delivery require separate manual verification.
 | `database/validators.js` | MongoDB collection validators |
 | `scripts/db-setup.js` | Create collections, apply validators, and create indexes |
 | `../database/` | Database documentation and optional demo seeds |
+| `services/ensure-profile.js` | Allocate usernames and create missing profiles |
 
 The Better Auth handler must be mounted before `express.json()`.
 
