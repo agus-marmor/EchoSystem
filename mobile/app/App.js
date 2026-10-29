@@ -11,9 +11,10 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-// Replace null with require('./assets/cover.jpg') after adding your cover.
-const COVER = null;
+//Cover of mirame a los ojos by Rafael Blanco
+const COVER = require('./assets/roloepana.jpg');
 
+//lyrics
 const lyrics = `Mírame a los ojos y
 serás la mujer que
 Dios me envió
@@ -65,11 +66,13 @@ export default function App() {
         <StatusBar style="light" />
 
         <ScrollView contentContainerStyle={styles.page}>
-          <Text style={styles.pageLabel}>Página de Canción</Text>
+          <Text style={styles.pageLabel}>Song Page</Text>
 
           <View style={styles.frame}>
             <View style={styles.header}>
+              {/* Back button */}
               <HeaderButton>‹</HeaderButton>
+              {/* Home button */}
               <HeaderButton>⌂</HeaderButton>
 
               <Pressable accessibilityRole="button">
@@ -79,14 +82,15 @@ export default function App() {
               <View style={styles.search}>
                 <Text style={styles.searchIcon}>⌕</Text>
               </View>
-
-              <HeaderButton>☻</HeaderButton>
+              {/* Leader board button */}
+              <HeaderButton>🔝</HeaderButton>
 
               <Pressable
                 accessibilityRole="button"
                 style={styles.menuButton}
               >
-                <Text style={styles.buttonIcon}>⋮</Text>
+                {/* Menu button */}
+                <Text style={styles.buttonIcon}>☰</Text>
               </Pressable>
             </View>
 
