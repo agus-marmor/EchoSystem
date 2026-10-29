@@ -1,3 +1,4 @@
+
 import React from 'react';
 import {
   View,
@@ -10,11 +11,14 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Avatar, HeroUINativeProvider } from 'heroui-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import './global.css';
 
-//Cover of mirame a los ojos by Rafael Blanco
+// Cover of Mirame a los Ojos by Rafael Blanco
 const COVER = require('./assets/roloepana.jpg');
 
-//lyrics
+// Lyrics
 const lyrics = `Mírame a los ojos y
 serás la mujer que
 Dios me envió
@@ -34,13 +38,7 @@ conocí`;
 function Cover({ small = false }) {
   return (
     <View style={[styles.cover, small && styles.smallCover]}>
-      {COVER ? (
-        <Image source={COVER} style={styles.coverImage} />
-      ) : (
-        <Text style={[styles.coverNote, small && { fontSize: 24 }]}>
-          ♫
-        </Text>
-      )}
+      <Image source={COVER} style={styles.coverImage} />
     </View>
   );
 }
@@ -56,97 +54,126 @@ function HeaderButton({ children }) {
   );
 }
 
-export default function App() {
-  const { width } = useWindowDimensions();
-  const wide = width >= 900;
-
-  return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar style="light" />
-
-        <ScrollView contentContainerStyle={styles.page}>
-          <Text style={styles.pageLabel}>Song Page</Text>
-
-          <View style={styles.frame}>
-            <View style={styles.header}>
-              {/* Back button */}
-              <HeaderButton>‹</HeaderButton>
-              {/* Home button */}
-              <HeaderButton>⌂</HeaderButton>
-
-              <Pressable accessibilityRole="button">
-                <Text style={styles.headerStar}>★</Text>
-              </Pressable>
-
-              <View style={styles.search}>
-                <Text style={styles.searchIcon}>⌕</Text>
-              </View>
-              {/* Leader board button */}
-              <HeaderButton>🔝</HeaderButton>
-
-              <Pressable
-                accessibilityRole="button"
-                style={styles.menuButton}
-              >
-                {/* Menu button */}
-                <Text style={styles.buttonIcon}>☰</Text>
-              </Pressable>
-            </View>
-
-            <View style={[styles.content, wide && styles.wideContent]}>
-              {wide && <LyricsCard />}
-
-              <View style={[styles.songCard, wide && styles.wideSongCard]}>
-                <View style={styles.songDetails}>
-                  <Cover />
-
-                  <View style={styles.songInfo}>
-                    <Text style={styles.songTitle}>Mírame a los Ojos</Text>
-                    <Text style={styles.artist}>Rafael Blanco</Text>
-
-                    <View style={styles.rating}>
-                      <Text style={styles.ratingNumber}>4.2/5</Text>
-                      <Text style={styles.ratingStar}>★</Text>
-                      <Text style={styles.reviewCount}>(67 Reviews)</Text>
-                    </View>
-                  </View>
-                </View>
-
-                <View style={styles.divider} />
-                <View style={styles.songBody} />
-              </View>
-
-              {!wide && <LyricsCard />}
-
-              <View style={[styles.moreCard, wide && styles.wideMoreCard]}>
-                <Text style={styles.moreTitle}>
-                  More from this artist:
-                </Text>
-
-                {[1, 2, 3].map((item) => (
-                  <View key={item} style={styles.moreSong}>
-                    <Cover small />
-                    <Text style={styles.moreSongTitle}>
-                      Somos{'\n'}Nulos
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </SafeAreaProvider>
-  );
-}
-
 function LyricsCard() {
   return (
     <View style={styles.lyricsCard}>
       <Text style={styles.lyricsTitle}>Lyrics:</Text>
       <Text style={styles.lyricsText}>{lyrics}</Text>
     </View>
+  );
+}
+
+export default function App() {
+  const { width } = useWindowDimensions();
+  const wide = width >= 900;
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <HeroUINativeProvider>
+        <SafeAreaProvider>
+          <SafeAreaView style={styles.safeArea}>
+            <StatusBar style="light" />
+
+            <ScrollView contentContainerStyle={styles.page}>
+              <Text style={styles.pageLabel}>Song Page</Text>
+
+              <View style={styles.frame}>
+
+                {/* Header */}
+                <View style={styles.header}>
+
+                  {/* Back button */}
+                  <HeaderButton>‹</HeaderButton>
+
+                  {/* Home button */}
+                  <HeaderButton>⌂</HeaderButton>
+
+                  {/* Star button */}
+                  <Pressable accessibilityRole="button">
+                    <Text style={styles.headerStar}>★</Text>
+                  </Pressable>
+
+                  {/* Search bar */}
+                  <View style={styles.search}>
+                    <Text style={styles.searchIcon}>⌕</Text>
+                  </View>
+
+                  {/* Profile button using HeroUI Native */}
+                  <Avatar size="md">
+                    <Avatar.Fallback>JD</Avatar.Fallback>
+                  </Avatar>
+
+                  {/* Menu button */}
+                  <Pressable
+                    accessibilityRole="button"
+                    style={styles.menuButton}
+                  >
+                    <Text style={styles.buttonIcon}>☰</Text>
+                  </Pressable>
+
+                </View>
+
+                {/* Main content */}
+                <View style={[styles.content, wide && styles.wideContent]}>
+
+                  {wide && <LyricsCard />}
+
+                  {/* Song card */}
+                  <View style={[styles.songCard, wide && styles.wideSongCard]}>
+
+                    <View style={styles.songDetails}>
+                      <Cover />
+
+                      <View style={styles.songInfo}>
+                        <Text style={styles.songTitle}>
+                          Mírame a los Ojos
+                        </Text>
+
+                        <Text style={styles.artist}>
+                          Rafael Blanco
+                        </Text>
+
+                        <View style={styles.rating}>
+                          <Text style={styles.ratingNumber}>4.2/5</Text>
+                          <Text style={styles.ratingStar}>★</Text>
+                          <Text style={styles.reviewCount}>
+                            (67 Reviews)
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    <View style={styles.divider} />
+                    <View style={styles.songBody} />
+
+                  </View>
+
+                  {!wide && <LyricsCard />}
+
+                  {/* More songs */}
+                  <View style={[styles.moreCard, wide && styles.wideMoreCard]}>
+                    <Text style={styles.moreTitle}>
+                      More from this artist:
+                    </Text>
+
+                    {[1, 2, 3].map((item) => (
+                      <View key={item} style={styles.moreSong}>
+                        <Cover small />
+                        <Text style={styles.moreSongTitle}>
+                          Somos{'\n'}Nulos
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+
+                </View>
+              </View>
+            </ScrollView>
+
+          </SafeAreaView>
+        </SafeAreaProvider>
+      </HeroUINativeProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -254,10 +281,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     resizeMode: 'cover',
-  },
-  coverNote: {
-    color: '#6b856e',
-    fontSize: 58,
   },
   songInfo: {
     gap: 12,
