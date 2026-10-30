@@ -129,4 +129,109 @@ export const validators = {
             },
         ],
     },
+    songs: {
+        $jsonSchema: {
+            bsonType: "object",
+            required: [
+                "provider",
+                "providerTrackId",
+                "title",
+                "artist",
+                "release",
+                "durationSeconds",
+                "explicit",
+                "externalUrl",
+                "metadataFetchedAt",
+                "createdAt",
+                "updatedAt",
+            ],
+            properties: {
+                _id: {
+                    bsonType: "objectId",
+                },
+                provider: {
+                    bsonType: "string",
+                    enum: ["deezer"],
+                },
+                providerTrackId: {
+                    bsonType: "string",
+                    pattern: "^[0-9]+$",
+                },
+                isrc: {
+                    bsonType: "string",
+                    pattern: "^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$",
+                },
+                title: {
+                    bsonType: "string",
+                    minLength: 1,
+                    maxLength: 500,
+                    pattern: "\\S",
+                },
+                version: {
+                    bsonType: "string",
+                    maxLength: 500,
+                },
+                artist: {
+                    bsonType: "object",
+                    required: ["providerArtistId", "name"],
+                    properties: {
+                        providerArtistId: {
+                            bsonType: "string",
+                            pattern: "^[0-9]+$",
+                        },
+                        name: {
+                            bsonType: "string",
+                            minLength: 1,
+                            maxLength: 500,
+                            pattern: "\\S",
+                        },
+                    },
+                },
+                release: {
+                    bsonType: "object",
+                    required: ["providerReleaseId", "title"],
+                    properties: {
+                        providerReleaseId: {
+                            bsonType: "string",
+                            pattern: "^[0-9]+$",
+                        },
+                        title: {
+                            bsonType: "string",
+                            minLength: 1,
+                            maxLength: 500,
+                            pattern: "\\S",
+                        },
+                        coverUrl: {
+                            bsonType: "string",
+                            maxLength: 2048,
+                            pattern: "^https?://",
+                        },
+                    },
+                },
+                durationSeconds: {
+                    bsonType: ["int", "long", "double"],
+                    minimum: 0,
+                    maximum: 9007199254740991,
+                    multipleOf: 1,
+                },
+                explicit: {
+                    bsonType: "bool",
+                },
+                externalUrl: {
+                    bsonType: "string",
+                    maxLength: 2048,
+                    pattern: "^https?://",
+                },
+                metadataFetchedAt: {
+                    bsonType: "date",
+                },
+                createdAt: {
+                    bsonType: "date",
+                },
+                updatedAt: {
+                    bsonType: "date",
+                },
+            },
+        },
+    },
 };

@@ -26,6 +26,24 @@ Stores friend requests and accepted or rejected relationships.
 
 MongoDB does not automatically enforce that referenced profiles exist.
 
+## Songs
+
+The songs collection stores provider metadata for tracks referenced
+by reviews. Search results alone do not create permanent song records.
+
+The Mongoose model is api/models/song.js. MongoDB validation is defined
+in api/database/validators.js and applied through npm run db:setup.
+
+Songs include provider IDs, title, optional ISRC and version, artist,
+release, duration, explicit flag, external URL, and metadata timestamps.
+The release object represents an album, EP, or single.
+
+Provider IDs are strings. A unique compound index on provider and
+providerTrackId prevents duplicate provider entries.
+
+Song persistence during review creation is tracked separately in #20
+and is not implemented by the schema alone.
+
 ## Database setup
 
 Local Docker Compose runs db-setup after MongoDB becomes healthy.
