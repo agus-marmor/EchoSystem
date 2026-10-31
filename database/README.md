@@ -44,6 +44,28 @@ providerTrackId prevents duplicate provider entries.
 Song persistence during review creation is tracked separately in #20
 and is not implemented by the schema alone.
 
+## Reviews, comments, and likes
+
+The reviews collection stores one editable main review per profile/song.
+Ratings range from 1 to 5 in increments of 0.25. Review text is required
+and limited to 5,000 characters.
+
+Reviews may include up to 10 lyric annotations. Each annotation contains
+a required excerpt of up to 300 characters and commentary of up to
+1,000 characters.
+
+reviewComments stores flat comments on reviews, with required text of
+up to 2,000 characters and creation/update timestamps.
+
+reviewLikes stores one like per profile/review, enforced by a unique
+compound index, and records its creation date.
+
+All references use internal MongoDB ObjectIds. Database setup applies
+validators and indexes for all three collections.
+
+API endpoints, ownership and reference-existence checks, and cleanup
+when deleting reviews are separate implementation work.
+
 ## Database setup
 
 Local Docker Compose runs db-setup after MongoDB becomes healthy.

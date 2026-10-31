@@ -234,4 +234,124 @@ export const validators = {
             },
         },
     },
+    reviews: {
+        $jsonSchema: {
+            bsonType: "object",
+            required: [
+                "profileId",
+                "songId",
+                "rating",
+                "text",
+                "createdAt",
+                "updatedAt",
+            ],
+            properties: {
+                _id: {
+                    bsonType: "objectId",
+                },
+                profileId: {
+                    bsonType: "objectId",
+                },
+                songId: {
+                    bsonType: "objectId",
+                },
+                rating: {
+                    bsonType: ["int", "long", "double", "decimal"],
+                    minimum: 1,
+                    maximum: 5,
+                    multipleOf: 0.25,
+                },
+                text: {
+                    bsonType: "string",
+                    minLength: 1,
+                    maxLength: 5000,
+                    pattern: "\\S",
+                },
+                annotations: {
+                    bsonType: "array",
+                    maxItems: 10,
+                    items: {
+                        bsonType: "object",
+                        required: ["excerpt", "text"],
+                        properties: {
+                            excerpt: {
+                                bsonType: "string",
+                                minLength: 1,
+                                maxLength: 300,
+                                pattern: "\\S",
+                            },
+                            text: {
+                                bsonType: "string",
+                                minLength: 1,
+                                maxLength: 1000,
+                                pattern: "\\S",
+                            },
+                        },
+                    },
+                },
+                createdAt: {
+                    bsonType: "date",
+                },
+                updatedAt: {
+                    bsonType: "date",
+                },
+            },
+        },
+    },
+    reviewLikes: {
+        $jsonSchema: {
+            bsonType: "object",
+            required: ["reviewId", "profileId", "createdAt"],
+            properties: {
+                _id: {
+                    bsonType: "objectId",
+                },
+                reviewId: {
+                    bsonType: "objectId",
+                },
+                profileId: {
+                    bsonType: "objectId",
+                },
+                createdAt: {
+                    bsonType: "date",
+                },
+            },
+        },
+    },
+
+    reviewComments: {
+        $jsonSchema: {
+            bsonType: "object",
+            required: [
+                "reviewId",
+                "profileId",
+                "text",
+                "createdAt",
+                "updatedAt",
+            ],
+            properties: {
+                _id: {
+                    bsonType: "objectId",
+                },
+                reviewId: {
+                    bsonType: "objectId",
+                },
+                profileId: {
+                    bsonType: "objectId",
+                },
+                text: {
+                    bsonType: "string",
+                    minLength: 1,
+                    maxLength: 2000,
+                    pattern: "\\S",
+                },
+                createdAt: {
+                    bsonType: "date",
+                },
+                updatedAt: {
+                    bsonType: "date",
+                },
+            },
+        },
+    },
 };

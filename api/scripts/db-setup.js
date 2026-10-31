@@ -2,9 +2,12 @@ import mongoose from "mongoose";
 import Profile from "../models/profile.js";
 import Friendship from "../models/friendship.js";
 import Song from "../models/song.js";
+import Review from "../models/review.js";
+import ReviewLike from "../models/review-like.js";
+import ReviewComment from "../models/review-comment.js";
 import { validators } from "../database/validators.js";
 
-const models = [Profile, Friendship, Song];
+const models = [Profile, Friendship, Song, Review, ReviewLike, ReviewComment];
 
 async function setupDatabase() {
     const uri = process.env.MONGODB_URI;
