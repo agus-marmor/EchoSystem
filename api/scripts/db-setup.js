@@ -5,6 +5,7 @@ import Song from "../models/song.js";
 import Review from "../models/review.js";
 import ReviewLike from "../models/review-like.js";
 import ReviewComment from "../models/review-comment.js";
+import { setupAuthIndexes } from "../database/auth-indexes.js"
 import { validators } from "../database/validators.js";
 
 const models = [Profile, Friendship, Song, Review, ReviewLike, ReviewComment];
@@ -64,6 +65,7 @@ async function setupDatabase() {
 
             console.log(`Collection, validator, and indexes ready: ${collectionName}`);
         }
+        await setupAuthIndexes(mongoose.connection.db);
     } finally {
         await mongoose.disconnect();
     }

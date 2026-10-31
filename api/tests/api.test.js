@@ -7,12 +7,13 @@ import { ObjectId } from "mongodb";
 import app from "../app.js";
 import { authMongoClient } from "../auth.js";
 import { waitForEmail } from "./helpers/mailpit.js";
+import { setupAuthIndexes } from "../database/auth-indexes.js";
 import Profile from "../models/profile.js";
 
 beforeAll(async () => {
   await authMongoClient.connect();
   await mongoose.connect(process.env.MONGODB_URI);
-
+  await setupAuthIndexes(mongoose.connection.db);
   assert.equal(
     mongoose.connection.name,
     "echosystem_test",

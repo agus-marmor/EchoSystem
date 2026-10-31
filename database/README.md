@@ -66,6 +66,25 @@ validators and indexes for all three collections.
 API endpoints, ownership and reference-existence checks, and cleanup
 when deleting reviews are separate implementation work.
 
+## Authentication indexes
+
+Better Auth manages the user, session, account, and verification
+documents. Database setup adds explicit indexes without modifying
+their fields or adding application-owned validators.
+
+- user.email: unique
+- session.token: unique
+- session.userId: lookup
+- account.userId: lookup
+- account.providerId + account.accountId: non-unique lookup
+- verification.identifier: lookup
+
+No TTL indexes are added.
+
+Before applying unique indexes to an existing database, check for
+duplicates and missing or incorrectly typed fields. Review these
+indexes when upgrading Better Auth.
+
 ## Database setup
 
 Local Docker Compose runs db-setup after MongoDB becomes healthy.
