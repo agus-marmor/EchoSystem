@@ -8,6 +8,8 @@
     "start": "node server.js",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:music": "vitest run tests/music.test.js",
+    "test:music:route": "vitest run tests/music.route.test.js",
     "db:setup": "node scripts/db-setup.js"
   },
   "keywords": [],

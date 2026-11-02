@@ -143,6 +143,77 @@ Do not log or commit returned session tokens.
 | GET | `/api/profile/me` | Read the authenticated user's profile |
 | POST | `/api/profile` | Legacy profile creation; deprecated for new clients |
 | PATCH | `/api/profile/me` | Update the authenticated user's profile |
+| GET	| `/api/music/search` |	Search Deezer tracks with pagination
+
+
+### Music search (Deezer)
+
+`GET /api/music/search` searches Deezer tracks and returns normalized results.
+The route validates query parameters before calling the Deezer service.
+
+**Query parameters:**
+
+| Parameter | Required | Default | Rules |
+|---|---|---|---|
+| `q` | Yes | — | Nonblank search text, up to 100 characters after trimming; repeated whitespace is normalized |
+| `page` | No | `1` | Positive integer from 1 to 1000 |
+| `limit` | No | `10` | Positive integer from 1 to 25 |
+
+**Example request:**
+
+```http
+GET /api/music/search?q=Bad%20Bunny&page=2&limit=10
+```
+
+**Example response shape:**
+
+```json
+{
+  "provider": "deezer",
+  "query": "Bad Bunny",
+  "page": 2,
+  "pageSize": 10,
+  "total": 21,
+  "hasMore": true,
+  "tracks": [
+    {
+      "provider": "deezer",
+      "trackId": "12345",
+      "title": "Example",
+      "artist": "Artist",
+      "album": "Album",
+      "artworkUrl": "https://example.com/a.jpg",
+      "durationMs": 210000,
+      "explicit": true
+    }
+  ]
+}
+```
+
+**Returned track fields:** `provider`, `trackId` (string), `title`,
+`artist` (name), `album` (title), `artworkUrl`, `durationMs`, and `explicit`.
+The endpoint returns an empty `tracks` array when no matches are found.
+
+**Service behavior:**
+
+- Uses Deezer's `index` offset to implement page-based pagination.
+- Caches successful results in memory for **5 minutes**, with up to **200 entries** per service instance.
+- Deduplicates identical concurrent searches, sharing one upstream request.
+- Rate-limits outbound Deezer calls to **50 requests per 5-second window per backend process**; excess calls wait for capacity.
+- Applies a **4-second request timeout** and normalizes upstream failures.
+- Does not permanently store Deezer tracks in MongoDB.
+
+**Error responses:**
+
+| HTTP status | Error code | When |
+|---|---|---|
+| `400` | `INVALID_SEARCH` | Invalid search text, page, or limit |
+| `502` | `DEEZER_UNAVAILABLE` | Could not contact Deezer |
+| `502` | `DEEZER_UPSTREAM_ERROR` | Deezer returned an upstream error |
+| `502` | `DEEZER_BAD_RESPONSE` | Invalid Deezer response |
+| `503` | `DEEZER_RATE_LIMITED` | Deezer reports a quota/rate-limit error; includes `Retry-After: 5` |
+| `504` | `DEEZER_TIMEOUT` | Deezer request timed out |
+| `500` | `INTERNAL_ERROR` | Unexpected server error |
 
 ### Profile updates
 
@@ -226,6 +297,28 @@ Automated coverage includes:
 - Password reset, token reuse rejection, and session revocation
 - Email delivery failure handling without sensitive logs
 - Friendship pair generation and self-request rejection
+- Deezer song mapping and pagination, empty results, cache hits and expiration, concurrent-request deduplication, rate limiting, quota/upstream errors, and timeout/network failures
+
+**Deezer music service tests:** Run the focused Vitest suite from `api/`:
+
+```bash
+`npm run test:music`
+```
+
+Run the Express music route HTTP tests:
+
+```bash
+npm run test:music:route
+```
+
+The music search feature includes two types of automated tests:
+
+- **Service unit tests (`music.test.js`):** Verify track normalization, pagination, caching, request deduplication, rate limiting, timeouts, and upstream error handling.
+- **HTTP route tests (`music.route.test.js`):** Verify successful responses, query validation, pagination parameters, HTTP error status codes, and error handling.
+
+Both test suites use mocked Deezer responses and do not require a live Deezer connection. The Deezer service and Express route are tested separately.
+
+A live API request is recommended to verify the complete integration with Deezer.
 
 Mailpit lets tests inspect generated emails without sending real messages.
 Tests clean up their user, profile, account, and session records.
@@ -243,12 +336,15 @@ delivery require separate manual verification.
 | `email.js` | Send authentication emails |
 | `middleware/` | Reusable session checks |
 | `routes/` | EchoSystem-specific endpoints |
+| `routes/music.js` | Validate music search requests and return normalized results or errors |
 | `models/` | Mongoose models |
 | `tests/` | API integration tests and helpers |
 | `database/validators.js` | MongoDB collection validators |
 | `scripts/db-setup.js` | Create collections, apply validators, and create indexes |
 | `../database/` | Database documentation and optional demo seeds |
 | `services/ensure-profile.js` | Allocate usernames and create missing profiles |
+| `services/deezer.js` | Deezer API integration, data mapping, caching, request deduplication, rate limiting, and errors |
+| `tests/music.test.js` | Mock-based Deezer service unit tests |
 
 The Better Auth handler must be mounted before `express.json()`.
 
