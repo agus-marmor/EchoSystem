@@ -1,3 +1,4 @@
+
 name: echosystem
 
 services:
@@ -41,9 +42,21 @@ services:
       MONGODB_URI: mongodb://mongo:27017/echosystem
     env_file:
       - ./api/.env
-    volumes:
-      - ./api:/app
-      - api_node_modules:/app/node_modules
+    develop:
+      watch:
+        - action: sync
+          path: ./api
+          target: /app
+          ignore:
+            - node_modules/
+            - .env*
+            - package.json
+            - package-lock.json
+            - Dockerfile.dev
+        - action: rebuild
+          path: ./api/package.json
+        - action: rebuild
+          path: ./api/package-lock.json
     depends_on:
       mongo:
         condition: service_healthy
@@ -68,12 +81,13 @@ services:
       timeout: 5s
       retries: 20
       start_period: 10s
+
   mailpit:
     image: axllent/mailpit:latest
     ports:
       - "127.0.0.1:8025:8025"
 
-  # Mobile
+  # mobile
   mobile:
     profiles: ["mobile"]
     build:
@@ -112,9 +126,6 @@ services:
     command: ["npm", "run", "db:setup"]
     environment:
       MONGODB_URI: mongodb://mongo:27017/echosystem
-    volumes:
-      - ./api:/app:ro
-      - api_node_modules:/app/node_modules
     depends_on:
       mongo:
         condition: service_healthy
