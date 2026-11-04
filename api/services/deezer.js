@@ -136,7 +136,112 @@ export function createDeezerService({
     }
   }
 
-  return { search };
+  
+  async function getTrack(trackId) {
+    // Accept only valid numeric Deezer IDs.
+    if (typeof trackId !== "string" || !/^[1-9]\d*$/.test(trackId)) {
+      throw new DeezerError(400, "INVALID_TRACK_ID", "Invalid Deezer track ID");
+    }
+
+    // Share the existing rate limiter with music search.
+    await acquire();
+
+    const url = `https://api.deezer.com/track/${trackId}`;
+
+    let response;
+    try {
+      response = await fetchImpl(url, {
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (error) {
+      if (error?.name === "AbortError" || error?.name === "TimeoutError") {
+        throw new DeezerError(504, "DEEZER_TIMEOUT", "Deezer request timed out");
+      }
+      throw new DeezerError(502, "DEEZER_UNAVAILABLE", "Could not contact Deezer");
+    }
+
+    if (response.status === 429) {
+      throw new DeezerError(503, "DEEZER_RATE_LIMITED", "Deezer rate limit reached");
+    }
+
+    if (response.status === 404) {
+      throw new DeezerError(404, "TRACK_NOT_FOUND", "Song not found on Deezer");
+    }
+
+    if (!response.ok) {
+      throw new DeezerError(502, "DEEZER_UPSTREAM_ERROR", "Deezer returned an error");
+    }
+
+    let track;
+    try {
+      track = await response.json();
+    } catch {
+      throw new DeezerError(502, "DEEZER_BAD_RESPONSE", "Invalid Deezer response");
+    }
+
+    // Deezer can return an error object even with HTTP 200.
+    if (track?.error) {
+      if (Number(track.error.code) === 800) {
+        throw new DeezerError(404, "TRACK_NOT_FOUND", "Song not found on Deezer");
+      }
+      if (Number(track.error.code) === 4) {
+        throw new DeezerError(503, "DEEZER_RATE_LIMITED", "Deezer rate limit reached");
+      }
+      throw new DeezerError(502, "DEEZER_UPSTREAM_ERROR", "Deezer returned an error");
+    }
+
+    // Verify the returned track and required metadata.
+    if (
+      String(track?.id) !== trackId ||
+      typeof track.title !== "string" ||
+      !track.title.trim() ||
+      !Number.isSafeInteger(track.duration) ||
+      track.duration < 0 ||
+      typeof track.explicit_lyrics !== "boolean" ||
+      !Number.isSafeInteger(track.artist?.id) ||
+      typeof track.artist?.name !== "string" ||
+      !track.artist.name.trim() ||
+      !Number.isSafeInteger(track.album?.id) ||
+      typeof track.album?.title !== "string" ||
+      !track.album.title.trim() ||
+      typeof track.link !== "string"
+    ) {
+      throw new DeezerError(502, "DEEZER_BAD_RESPONSE", "Incomplete track metadata");
+    }
+
+    // Map Deezer's field names to our Song schema.
+    const songMetadata = {
+      provider: "deezer",
+      providerTrackId: String(track.id),
+      title: track.title,
+      version: track.title_version || "",
+      artist: {
+        providerArtistId: String(track.artist.id),
+        name: track.artist.name,
+      },
+      release: {
+        providerReleaseId: String(track.album.id),
+        title: track.album.title,
+      },
+      durationSeconds: track.duration,
+      explicit: track.explicit_lyrics,
+      externalUrl: track.link,
+      metadataFetchedAt: new Date(now()),
+    };
+
+    if (track.album.cover_medium) {
+      songMetadata.release.coverUrl = track.album.cover_medium;
+    }
+
+    if (track.isrc) {
+      songMetadata.isrc = track.isrc;
+    }
+
+    return songMetadata;
+  }
+
+
+  return { search, getTrack };
 }
 
 // One shared service per backend process, imported by the music route.
