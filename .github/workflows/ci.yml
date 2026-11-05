@@ -3,9 +3,8 @@ name: CI
 on:
   pull_request:
     branches: [master]
-  push:
-    branches: [master]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -32,8 +31,13 @@ jobs:
           docker run --rm echosystem-web-ci sh -c \
             "npx next typegen && npx tsc --noEmit"
 
-      - name: Production build
-        run: docker run --rm echosystem-web-ci npm run build
+      - name: Build frontend production image
+        run: |
+          docker build --platform linux/amd64 \
+            --build-arg NEXT_PUBLIC_API_URL=https://api.echosystem.social \
+            -f web/Dockerfile \
+            -t echosystem-web-ci:production \
+            ./web
 
   api:
     name: API image and syntax
@@ -148,167 +152,3 @@ jobs:
             -f compose.yaml \
             -f .devcontainer/compose.yaml \
             config --quiet
-
-  publish-api:
-    name: Publish production API image
-    needs: [web, api, compose]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Log in to GitHub Container Registry
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          printf '%s' "$GHCR_TOKEN" |
-            docker login ghcr.io \
-              --username "$GITHUB_ACTOR" \
-              --password-stdin
-
-      - name: Build and publish production image
-        env:
-          IMAGE: ghcr.io/agus-marmor/echosystem-api
-        run: |
-          docker build --pull --platform linux/amd64 \
-            -f api/Dockerfile \
-            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            -t "$IMAGE:$GITHUB_SHA" \
-            ./api
-
-          docker push "$IMAGE:$GITHUB_SHA"
-
-      - name: Log out of registry
-        if: always()
-        run: docker logout ghcr.io
-
-  deploy-api:
-    name: Deploy production API
-    needs: [publish-api]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: production
-
-    permissions:
-      contents: read
-      packages: read
-
-    concurrency:
-      group: production-api-deployment
-      cancel-in-progress: false
-
-    env:
-      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-      IMAGE: ghcr.io/agus-marmor/echosystem-api:${{ github.sha }}
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Configure SSH
-        env:
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
-
-          cat > ~/.ssh/config <<EOF
-          Host production-api
-            HostName $DEPLOY_HOST
-            User $DEPLOY_USER
-            IdentityFile ~/.ssh/deploy_key
-            IdentitiesOnly yes
-            StrictHostKeyChecking yes
-            BatchMode yes
-            ConnectTimeout 15
-          EOF
-          chmod 600 ~/.ssh/config
-
-      - name: Transfer deployment script
-        run: |
-          remote_dir="/home/ubuntu/echosystem/deployments/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          ssh production-api "mkdir -p '$remote_dir'"
-          scp scripts/deploy-api.sh "production-api:$remote_dir/deploy-api.sh"
-
-      - name: Pull production image
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          printf '%s' "$GHCR_TOKEN" |
-            ssh production-api "
-              set -eu
-              registry_dir=\$(mktemp -d)
-              cleanup() {
-                sudo -n rm -f \"\$registry_dir/config.json\"
-                rmdir \"\$registry_dir\"
-              }
-              trap cleanup EXIT
-
-              sudo -n docker --config \"\$registry_dir\" login ghcr.io \
-                --username '$GITHUB_ACTOR' --password-stdin
-
-              sudo -n docker --config \"\$registry_dir\" pull '$IMAGE'
-            "
-
-      - name: Deploy and verify
-        run: |
-          remote_dir="/home/ubuntu/echosystem/deployments/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          ssh production-api \
-            "bash '$remote_dir/deploy-api.sh' '$IMAGE'"
-  publish-web:
-    name: Publish frontend image
-    needs: [web, api, compose]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Sign in to GitHub Container Registry
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          printf '%s' "$GHCR_TOKEN" |
-            docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-
-      - name: Build and publish frontend image
-        env:
-          IMAGE: ghcr.io/agus-marmor/echosystem-web
-        run: |
-          docker build --pull --platform linux/amd64 \
-            --build-arg NEXT_PUBLIC_API_URL=https://api.echosystem.social \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            -f web/Dockerfile \
-            -t "$IMAGE:$GITHUB_SHA" \
-            ./web
-          docker push "$IMAGE:$GITHUB_SHA"
-      - name: Build frontend production image
-        run: |
-          docker build --platform linux/amd64 \
-            --build-arg NEXT_PUBLIC_API_URL=https://api.echosystem.social \
-            -f web/Dockerfile \
-            -t echosystem-web-ci:production \
-            ./web
