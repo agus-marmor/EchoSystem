@@ -220,21 +220,26 @@ describe("POST /api/reviews - MongoDB transactions", () => {
 
   // TEST 2
   it("rolls back the new Song if Review creation fails", async () => {
-    vi.spyOn(Review, "create").mockRejectedValueOnce(
-      new Error("Simulated review write failure")
-    );
+    const createReviewSpy = vi
+      .spyOn(Review, "create")
+      .mockImplementationOnce(async (_documents, options) => {
+        // Prove the Song was written inside the transaction before failure.
+        expect(options.session.inTransaction()).toBe(true);
+
+        const pendingSong = await Song.findOne(songFilter)
+          .session(options.session);
+
+        expect(pendingSong).not.toBeNull();
+
+        throw new Error("Simulated review write failure");
+      });
 
     const response = await postReview();
 
+    expect(createReviewSpy).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(500);
-
-    expect(
-      await Song.countDocuments(songFilter)
-    ).toBe(0);
-
-    expect(
-      await Review.countDocuments()
-    ).toBe(0);
+    expect(await Song.countDocuments(songFilter)).toBe(0);
+    expect(await Review.countDocuments()).toBe(0);
   });
 
   // TEST 3
@@ -375,5 +380,24 @@ describe("POST /api/reviews - MongoDB transactions", () => {
         songId: song._id,
       })
     ).toBe(2);
+  });
+
+  // TEST 9
+  it.each([
+    ["invalid ISRC", { isrc: "invalid" }],
+    ["invalid URL", { externalUrl: "javascript:alert(1)" }],
+    ["oversized title", { title: "x".repeat(501) }],
+  ])("returns 502 for %s from Deezer", async (_description, invalidFields) => {
+    deezerService.getTrack.mockResolvedValueOnce({
+      ...metadata,
+      ...invalidFields,
+    });
+
+    const response = await postReview();
+
+    expect(response.status).toBe(502);
+    expect(response.body.error.code).toBe("DEEZER_BAD_RESPONSE");
+    expect(await Song.countDocuments(songFilter)).toBe(0);
+    expect(await Review.countDocuments()).toBe(0);
   });
 });

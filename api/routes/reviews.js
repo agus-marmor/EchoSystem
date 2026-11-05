@@ -163,7 +163,20 @@ router.post("/", async (req, res, next) => {
         metadata = await deezerService.getTrack(trackId);
 
         const songDraft = new Song(metadata);
-        await songDraft.validate();
+
+        try {
+          await songDraft.validate();
+        } catch (error) {
+          if (error instanceof mongoose.Error.ValidationError) {
+            throw new DeezerError(
+              502,
+              "DEEZER_BAD_RESPONSE",
+              "Deezer returned invalid song metadata"
+            );
+          }
+
+          throw error;
+        }
       }
 
       const session = await mongoose.startSession();
@@ -176,7 +189,7 @@ router.post("/", async (req, res, next) => {
             { $setOnInsert: metadata },
             {
               upsert: true,
-              new: true,
+              returnDocument: "after",
               runValidators: true,
               setDefaultsOnInsert: true,
               session,
