@@ -82,6 +82,36 @@ The browser should update automatically.
 MongoDB is available to the API at `mongo:27017` inside Docker.
 Each teammate has their own local database.
 
+
+### MongoDB replica set
+
+Local development uses a single-node MongoDB replica set (`rs0`)
+to support multi-document transactions.
+
+The `mongo-init` Docker Compose service automatically initializes
+the replica set on first startup. Existing replica sets are
+detected and initialization is skipped.
+
+Developers do not need to run `rs.initiate()` manually.
+
+To verify the replica set:
+
+```bash
+docker compose exec mongo mongosh --eval "rs.status()"
+```
+
+The MongoDB member should report `stateStr: "PRIMARY"`.
+
+Replica set configuration is stored in the persistent MongoDB
+volume and survives normal container restarts.
+
+Do not use `docker compose down -v` unless you intend to remove
+local database data.
+
+Production MongoDB must also support transactions, using a
+replica set or a compatible managed MongoDB deployment.
+
+
 ### Frontend checks
 
 Run these in the Dev Container terminal:

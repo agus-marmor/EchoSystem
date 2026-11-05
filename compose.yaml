@@ -1,4 +1,3 @@
-
 name: echosystem
 
 services:
@@ -39,7 +38,7 @@ services:
     environment:
       PORT: "5000"
       WEB_ORIGIN: http://localhost:3000
-      MONGODB_URI: mongodb://mongo:27017/echosystem
+      MONGODB_URI: mongodb://mongo:27017/echosystem?replicaSet=rs0
     env_file:
       - ./api/.env
     develop:
@@ -49,6 +48,7 @@ services:
           target: /app
           ignore:
             - node_modules/
+            - .git/
             - .env*
             - package.json
             - package-lock.json
@@ -57,14 +57,19 @@ services:
           path: ./api/package.json
         - action: rebuild
           path: ./api/package-lock.json
+        - action: rebuild
+          path: ./api/Dockerfile.dev
     depends_on:
       mongo:
         condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
       db-setup:
         condition: service_completed_successfully
 
   mongo:
     image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
@@ -82,12 +87,22 @@ services:
       retries: 20
       start_period: 10s
 
+  mongo-init:
+    image: mongo:8.0
+    depends_on:
+      mongo:
+        condition: service_started
+    volumes:
+      - ./scripts/init-replica.sh:/scripts/init-replica.sh:ro
+    entrypoint: ["bash", "/scripts/init-replica.sh"]
+    restart: "no"
+
   mailpit:
     image: axllent/mailpit:latest
     ports:
       - "127.0.0.1:8025:8025"
 
-  # mobile
+  # Mobile
   mobile:
     profiles: ["mobile"]
     build:
@@ -125,10 +140,12 @@ services:
       dockerfile: Dockerfile.dev
     command: ["npm", "run", "db:setup"]
     environment:
-      MONGODB_URI: mongodb://mongo:27017/echosystem
+      MONGODB_URI: mongodb://mongo:27017/echosystem?replicaSet=rs0
     depends_on:
       mongo:
         condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
     restart: "no"
 
 volumes:
