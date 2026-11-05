@@ -5,6 +5,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Checkbox } from "@heroui/react";
+import { authClient } from "@/lib/auth-client";
+import GoogleLoginButton from "@/components/auth/GoogleLoginButton";
+
 
 export default function LoginPage() {
   const router = useRouter();
@@ -20,22 +23,15 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
 
+    // send the login information to better auth
     try {
-      const response = await fetch("/api/auth/sign-in/email", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email,
-          password,
-        }),
+      const result = await authClient.signIn.email({
+        email,
+        password,
       });
 
-      const result = await response.json();
-
-      if (!response.ok || result.error) {
-        setError(result.error?.message || "Login failed");
+      if (result.error) {
+        setError(result.error.message || "Login failed");
         return;
       }
 
@@ -53,7 +49,7 @@ export default function LoginPage() {
     <main className="min-h-screen flex items-center justify-center p-6">
       <div className="w-full max-w-md rounded-3xl bg-[#181420] p-8">
         <Link href="/" className="text-3xl font-bold text-[#B69AFF]">
-          echo.
+          EchoSystem
         </Link>
 
         <h1 className="mt-8 text-3xl font-semibold">
@@ -124,6 +120,16 @@ export default function LoginPage() {
             {loading ? "Logging in..." : "Log in"}
           </button>
         </form>
+
+        
+        <div className="my-6 flex items-center gap-3">
+          <div className="h-px flex-1 bg-[#372B50]" />
+          <span className="text-xs text-[#A39AAC]">or</span>
+          <div className="h-px flex-1 bg-[#372B50]" />
+        </div>
+
+        <GoogleLoginButton />
+
 
         <p className="mt-6 text-center text-sm text-[#A39AAC]">
           New to echo?{" "}

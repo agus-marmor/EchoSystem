@@ -5,6 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import { Checkbox } from "@heroui/react";
+import GoogleLoginButton from "@/components/auth/GoogleLoginButton";
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -53,7 +54,7 @@ export default function RegisterPage() {
     <main className="min-h-screen flex items-center justify-center p-6">
       <div className="w-full max-w-md rounded-3xl bg-[#181420] p-8">
         <Link href="/" className="text-3xl font-bold text-[#B69AFF]">
-          echo.
+          
         </Link>
 
         <h1 className="mt-8 text-3xl font-semibold">
@@ -171,6 +172,14 @@ export default function RegisterPage() {
             </button>
           </form>
         )}
+
+        <div className="my-6 flex items-center gap-3">
+          <div className="h-px flex-1 bg-[#372B50]" />
+          <span className="text-xs text-[#A39AAC]">or</span>
+          <div className="h-px flex-1 bg-[#372B50]" />
+        </div>
+
+        <GoogleLoginButton />
 
         <p className="mt-6 text-center text-sm text-[#A39AAC]">
           Already have an account?{" "}

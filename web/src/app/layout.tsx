@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "echo.",
+  title: "EchoSystem",
   description: "Find your next favorite sound.",
 };
 

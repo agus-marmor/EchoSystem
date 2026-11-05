@@ -1,10 +1,11 @@
+
 import { createAuthClient } from "better-auth/react";
 
-// connect the frontend to our express backend
+// use the deployed api when available, otherwise localhost
 export const authClient = createAuthClient({
-  baseURL: "http://localhost:5000",
+  baseURL:
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000",
 
-  // include cookies so login sessions work
   fetchOptions: {
     credentials: "include",
   },
