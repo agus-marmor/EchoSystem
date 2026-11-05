@@ -17,7 +17,8 @@ export default function RegisterPage() {
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  async function handleRegister(e: React.FormEvent<HTMLFormElement>) {
+  async function handleRegister(e: React.FormEvent<HTMLFormElement>
+) {
     e.preventDefault();
     setError("");
 
@@ -28,20 +29,28 @@ export default function RegisterPage() {
 
     setLoading(true);
 
-    // create the account through the backend
     try {
       const result = await authClient.signUp.email({
         name,
         email,
         password,
+        callbackURL: `${window.location.origin}/login`,
       });
 
       if (result.error) {
+        // don't reveal whether the email already exists
+        if (
+          result.error.code === "USER_ALREADY_EXISTS" ||
+          result.error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
+        ) {
+          setSuccess(true);
+          return;
+        }
+
         setError(result.error.message || "Registration failed");
         return;
       }
 
-      // email verification is required before login
       setSuccess(true);
     } catch {
       setError("Could not connect to the server");
@@ -50,144 +59,295 @@ export default function RegisterPage() {
     }
   }
 
+  function resetRegistration() {
+    setSuccess(false);
+    setError("");
+    setEmail("");
+    setPassword("");
+    setConfirm("");
+  }
+
   return (
     <main className="min-h-screen flex items-center justify-center p-6">
+
       <div className="w-full max-w-md rounded-3xl bg-[#181420] p-8">
-        <Link href="/" className="text-3xl font-bold text-[#B69AFF]">
-          
+
+        <Link
+          href="/"
+          className="text-3xl font-bold text-[#B69AFF]"
+        >
+
+          EchoSystem
         </Link>
 
+
         <h1 className="mt-8 text-3xl font-semibold">
+
           Join the frequency
         </h1>
+
+
         <p className="mt-2 text-[#A39AAC]">
+
           Create your account and discover new music.
         </p>
 
+
         {success ? (
           <div className="mt-8 space-y-4">
-            <p className="text-[#D8FF73]">
-              Account created! Check your email to verify it.
+
+            <p role="status" className="text-[#D8FF73]">
+
+              If this email is eligible for registration,
+              you&apos;ll receive a verification email.
             </p>
+
+
             <p className="text-sm text-[#A39AAC]">
-              For local development, open Mailpit at
-              http://localhost:8025.
+
+              Already have an account?{" "}
+              <Link
+                href="/login"
+                className="text-[#B69AFF] hover:underline"
+              >
+
+                Log in
+              </Link>
+
+              {" "}or{" "}
+              <Link
+                href="/forgot-password"
+                className="text-[#B69AFF] hover:underline"
+              >
+
+                reset your password
+              </Link>
+
+              .
             </p>
-            <Link href="/login" className="block text-[#B69AFF]">
-              Go to login
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={handleRegister} className="mt-8 space-y-4">
-            <div>
-              <label htmlFor="name" className="mb-2 block text-sm">
-                Display name
-              </label>
-              <input
-                id="name"
-                className="auth-input"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                maxLength={80}
-                placeholder="Your name"
-              />
-            </div>
 
-            <div>
-              <label htmlFor="email" className="mb-2 block text-sm">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                className="auth-input"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-                placeholder="you@example.com"
-              />
-            </div>
 
-            <div>
-              <label htmlFor="password" className="mb-2 block text-sm">
-                Password
-              </label>
-              <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                className="auth-input"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={8}
-                autoComplete="new-password"
-                placeholder="Create a password"
-              />
-            </div>
+            {process.env.NODE_ENV === "development" && (
+              <p className="text-sm text-[#A39AAC]">
 
-            <div>
-              <label htmlFor="confirm" className="mb-2 block text-sm">
-                Confirm password
-              </label>
-              <input
-                id="confirm"
-                type={showPassword ? "text" : "password"}
-                className="auth-input"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                required
-                autoComplete="new-password"
-                placeholder="Repeat your password"
-              />
-            </div>
+                For local development, open Mailpit at{" "}
+                <a
+                  href="http://localhost:8025"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#B69AFF] underline"
+                >
 
-            <Checkbox
-              isSelected={showPassword}
-              onChange={setShowPassword}
-            >
-              <Checkbox.Content>
-                <Checkbox.Control>
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-                <span className="text-sm text-[#A39AAC]">
-                  Show passwords
-                </span>
-              </Checkbox.Content>
-            </Checkbox>
+                  http://localhost:8025
+                </a>
 
-            {error && (
-              <p role="alert" className="text-sm text-[#FF719E]">
-                {error}
+                .
               </p>
+
             )}
 
             <button
+              type="button"
               className="auth-button"
-              type="submit"
-              disabled={loading}
+              onClick={resetRegistration}
             >
-              {loading ? "Creating account..." : "Register"}
+
+              Try another registration
             </button>
-          </form>
+
+          </div>
+
+        ) : (
+          <>
+
+            <form
+              onSubmit={handleRegister}
+              className="mt-8 space-y-4"
+            >
+
+              <div>
+
+                <label
+                  htmlFor="name"
+                  className="mb-2 block text-sm"
+                >
+
+                  Display name
+                </label>
+
+                <input
+                  id="name"
+                  className="auth-input"
+                  value={name}
+                  onChange={(e) =>
+ setName(e.target.value)}
+                  required
+                  maxLength={80}
+                  placeholder="Your name"
+                />
+
+              </div>
+
+
+              <div>
+
+                <label
+                  htmlFor="email"
+                  className="mb-2 block text-sm"
+                >
+
+                  Email
+                </label>
+
+                <input
+                  id="email"
+                  type="email"
+                  className="auth-input"
+                  value={email}
+                  onChange={(e) =>
+ setEmail(e.target.value)}
+                  required
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                />
+
+              </div>
+
+
+              <div>
+
+                <label
+                  htmlFor="password"
+                  className="mb-2 block text-sm"
+                >
+
+                  Password
+                </label>
+
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  className="auth-input"
+                  value={password}
+                  onChange={(e) =>
+ setPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  placeholder="Create a password"
+                />
+
+              </div>
+
+
+              <div>
+
+                <label
+                  htmlFor="confirm"
+                  className="mb-2 block text-sm"
+                >
+
+                  Confirm password
+                </label>
+
+                <input
+                  id="confirm"
+                  type={showPassword ? "text" : "password"}
+                  className="auth-input"
+                  value={confirm}
+                  onChange={(e) =>
+ setConfirm(e.target.value)}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  placeholder="Repeat your password"
+                />
+
+              </div>
+
+
+              <Checkbox
+                isSelected={showPassword}
+                onChange={setShowPassword}
+              >
+
+                <Checkbox.Content>
+
+                  <Checkbox.Control>
+
+                    <Checkbox.Indicator />
+
+                  </Checkbox.Control>
+
+                  <span className="text-sm text-[#A39AAC]">
+
+                    Show passwords
+                  </span>
+
+                </Checkbox.Content>
+
+              </Checkbox>
+
+
+              {error && (
+                <p
+                  role="alert"
+                  className="text-sm text-[#FF719E]"
+                >
+
+                  {error}
+                </p>
+
+              )}
+
+              <button
+                className="auth-button"
+                type="submit"
+                disabled={loading}
+              >
+
+                {loading ? "Creating account..." : "Register"}
+              </button>
+
+            </form>
+
+
+            <div className="my-6 flex items-center gap-3">
+
+              <div className="h-px flex-1 bg-[#372B50]" />
+
+              <span className="text-xs text-[#A39AAC]">
+
+                or
+              </span>
+
+              <div className="h-px flex-1 bg-[#372B50]" />
+
+            </div>
+
+
+            <GoogleLoginButton />
+
+
+            <p className="mt-6 text-center text-sm text-[#A39AAC]">
+
+              Already have an account?{" "}
+              <Link
+                href="/login"
+                className="text-[#B69AFF] hover:underline"
+              >
+
+                Log in
+              </Link>
+
+            </p>
+
+          </>
+
         )}
-
-        <div className="my-6 flex items-center gap-3">
-          <div className="h-px flex-1 bg-[#372B50]" />
-          <span className="text-xs text-[#A39AAC]">or</span>
-          <div className="h-px flex-1 bg-[#372B50]" />
-        </div>
-
-        <GoogleLoginButton />
-
-        <p className="mt-6 text-center text-sm text-[#A39AAC]">
-          Already have an account?{" "}
-          <Link href="/login" className="text-[#B69AFF]">
-            Log in
-          </Link>
-        </p>
       </div>
+
     </main>
+
   );
 }
