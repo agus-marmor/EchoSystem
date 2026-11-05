@@ -1,0 +1,345 @@
+import {
+  beforeAll,
+  afterAll,
+  beforeEach,
+  afterEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import express from "express";
+import request from "supertest";
+import mongoose from "mongoose";
+
+// Public reads must work even when authentication would reject the request.
+vi.mock("../../middleware/require-session.js", () => ({
+  requireSession: vi.fn((_req, res) => {
+    res.status(401).json({ error: "Unauthorized" });
+  }),
+}));
+
+import reviewRouter from "../../routes/reviews.js";
+import { requireSession } from "../../middleware/require-session.js";
+import Review from "../../models/review.js";
+import Profile from "../../models/profile.js";
+
+const app = express();
+app.use(express.json());
+app.use("/api/reviews", reviewRouter);
+app.use((error, _req, res, _next) => {
+  res.status(500).json({ error: "Internal server error" });
+});
+
+let profile;
+let review;
+let profileId;
+let reviewId;
+
+beforeAll(async () => {
+  if (
+    process.env.NODE_ENV !== "test" ||
+    process.env.MONGODB_URI !==
+      "mongodb://mongo:27017/echosystem_test"
+  ) {
+    throw new Error("Review tests require the isolated test database.");
+  }
+
+  await mongoose.connect(process.env.MONGODB_URI);
+  await Profile.createCollection();
+  await Review.createCollection();
+  await Profile.createIndexes();
+  await Review.createIndexes();
+});
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+
+  profileId = new mongoose.Types.ObjectId();
+  reviewId = new mongoose.Types.ObjectId();
+
+  profile = await Profile.create({
+    _id: profileId,
+    userId: new mongoose.Types.ObjectId(),
+    username: `reader_${profileId.toString().slice(-16)}`,
+    displayName: "Review Author",
+    avatarUrl: "https://example.com/avatar.png",
+    bio: "Not part of the review author response",
+    favoriteGenres: ["Jazz"],
+  });
+
+  review = await Review.create({
+    _id: reviewId,
+    profileId,
+    songId: new mongoose.Types.ObjectId(),
+    rating: 4.25,
+    text: "A thoughtful song.",
+    annotations: [
+      {
+        excerpt: "A selected passage",
+        text: "My interpretation.",
+      },
+    ],
+  });
+});
+
+afterEach(async () => {
+  await Review.deleteMany({
+    _id: { $in: [reviewId, ...extraReviewIds] },
+  });
+
+  await Profile.deleteOne({ _id: profileId });
+
+  extraReviewIds.length = 0;
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+});
+
+describe("GET /api/reviews/:reviewId", () => {
+  it("returns a review and public author fields without authentication", async () => {
+    const response = await request(app)
+      .get(`/api/reviews/${reviewId}`);
+
+    expect(response.status).toBe(200);
+    expect(requireSession).not.toHaveBeenCalled();
+
+    expect(response.body.review).toMatchObject({
+      _id: reviewId.toString(),
+      profileId: profileId.toString(),
+      songId: review.songId.toString(),
+      rating: 4.25,
+      text: "A thoughtful song.",
+      annotations: [
+        {
+          excerpt: "A selected passage",
+          text: "My interpretation.",
+        },
+      ],
+    });
+
+    expect(response.body.review.author).toEqual({
+      _id: profileId.toString(),
+      username: profile.username,
+      displayName: "Review Author",
+      avatarUrl: "https://example.com/avatar.png",
+    });
+
+    expect(response.body.review).not.toHaveProperty("__v");
+    expect(response.body.review.createdAt).toBeDefined();
+    expect(response.body.review.updatedAt).toBeDefined();
+  });
+
+  it.each([
+    "invalid",
+    "123",
+    "z".repeat(24),
+  ])("rejects malformed review ID %s", async (id) => {
+    const response = await request(app)
+      .get(`/api/reviews/${id}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Invalid review ID");
+  });
+
+  it("returns 404 for a missing review", async () => {
+    const missingId = new mongoose.Types.ObjectId();
+
+    const response = await request(app)
+      .get(`/api/reviews/${missingId}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe("Review not found");
+  });
+
+  it("returns the review with a null author when its profile is missing", async () => {
+    await Profile.deleteOne({ _id: profileId });
+
+    const response = await request(app)
+      .get(`/api/reviews/${reviewId}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.review._id).toBe(reviewId.toString());
+    expect(response.body.review.author).toBeNull();
+  });
+});
+
+describe("Review creation authentication", () => {
+  it("still rejects unauthenticated creation", async () => {
+    const response = await request(app)
+      .post("/api/reviews")
+      .send({});
+
+    expect(response.status).toBe(401);
+    expect(requireSession).toHaveBeenCalledTimes(1);
+  });
+});
+
+const extraReviewIds = [];
+
+async function createExtraReview(overrides = {}) {
+  const _id = new mongoose.Types.ObjectId();
+  extraReviewIds.push(_id);
+
+  return Review.create({
+    _id,
+    profileId,
+    songId: new mongoose.Types.ObjectId(),
+    rating: 4,
+    text: "Another review.",
+    ...overrides,
+  });
+}
+
+describe("GET /api/reviews", () => {
+  it("filters by song and returns public author fields", async () => {
+    await createExtraReview();
+
+    const response = await request(app)
+      .get("/api/reviews")
+      .query({ songId: review.songId.toString() });
+
+    expect(response.status).toBe(200);
+    expect(requireSession).not.toHaveBeenCalled();
+    expect(response.body.total).toBe(1);
+    expect(response.body.page).toBe(1);
+    expect(response.body.pageSize).toBe(10);
+    expect(response.body.hasMore).toBe(false);
+    expect(response.body.reviews).toHaveLength(1);
+    expect(response.body.reviews[0]._id).toBe(reviewId.toString());
+
+    expect(response.body.reviews[0].author).toEqual({
+      _id: profileId.toString(),
+      username: profile.username,
+      displayName: "Review Author",
+      avatarUrl: "https://example.com/avatar.png",
+    });
+
+    expect(response.body.reviews[0]).not.toHaveProperty("__v");
+  });
+
+  it("filters by profile and excludes other authors", async () => {
+    await createExtraReview({
+      profileId: new mongoose.Types.ObjectId(),
+    });
+
+    const response = await request(app)
+      .get("/api/reviews")
+      .query({ profileId: profileId.toString() });
+
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(1);
+    expect(response.body.reviews).toHaveLength(1);
+    expect(response.body.reviews[0]._id).toBe(reviewId.toString());
+  });
+
+  it("paginates newest first with an ID tie-breaker", async () => {
+    const sameTime = new Date("2026-01-01T00:00:00.000Z");
+
+    await Review.collection.updateOne(
+      { _id: reviewId },
+      { $set: { createdAt: sameTime } }
+    );
+
+    const tied = await createExtraReview({ createdAt: sameTime });
+    const newest = await createExtraReview({
+      createdAt: new Date("2026-02-01T00:00:00.000Z"),
+    });
+
+    const tiedIds = [
+      reviewId.toString(),
+      tied._id.toString(),
+    ].sort().reverse();
+
+    const firstPage = await request(app)
+      .get("/api/reviews")
+      .query({
+        profileId: profileId.toString(),
+        page: 1,
+        limit: 2,
+      });
+
+    expect(firstPage.status).toBe(200);
+    expect(firstPage.body.total).toBe(3);
+    expect(firstPage.body.pageSize).toBe(2);
+    expect(firstPage.body.hasMore).toBe(true);
+    expect(firstPage.body.reviews.map((item) => item._id)).toEqual([
+      newest._id.toString(),
+      tiedIds[0],
+    ]);
+
+    const secondPage = await request(app)
+      .get("/api/reviews")
+      .query({
+        profileId: profileId.toString(),
+        page: 2,
+        limit: 2,
+      });
+
+    expect(secondPage.status).toBe(200);
+    expect(secondPage.body.page).toBe(2);
+    expect(secondPage.body.total).toBe(3);
+    expect(secondPage.body.hasMore).toBe(false);
+    expect(secondPage.body.reviews.map((item) => item._id)).toEqual([
+      tiedIds[1],
+    ]);
+  });
+
+  it("returns an empty listing when nothing matches", async () => {
+    const response = await request(app)
+      .get("/api/reviews")
+      .query({ songId: new mongoose.Types.ObjectId().toString() });
+
+    expect(response.status).toBe(200);
+    expect(response.body.reviews).toEqual([]);
+    expect(response.body.total).toBe(0);
+    expect(response.body.hasMore).toBe(false);
+  });
+
+  it("returns a null author when the profile is missing", async () => {
+    await Profile.deleteOne({ _id: profileId });
+
+    const response = await request(app)
+      .get("/api/reviews")
+      .query({ songId: review.songId.toString() });
+
+    expect(response.status).toBe(200);
+    expect(response.body.reviews).toHaveLength(1);
+    expect(response.body.reviews[0].author).toBeNull();
+  });
+
+  it.each([
+    ["no filter", ""],
+    [
+      "both filters",
+      "songId=000000000000000000000101&profileId=000000000000000000000102",
+    ],
+    ["invalid ID", "songId=invalid"],
+    [
+      "repeated filter",
+      "songId=000000000000000000000101&songId=000000000000000000000102",
+    ],
+    ["zero page", "page=0"],
+    ["fractional page", "page=1.5"],
+    ["page above limit", "page=1001"],
+    ["zero limit", "limit=0"],
+    ["limit above maximum", "limit=26"],
+    ["repeated page", "page=1&page=2"],
+    ["unknown parameter", "unexpected=value"],
+  ])("rejects %s", async (description, query) => {
+    const filter =
+      description === "no filter" ||
+      description === "both filters" ||
+      description === "invalid ID" ||
+      description === "repeated filter"
+        ? ""
+        : `songId=${review.songId}&`;
+
+    const response = await request(app)
+      .get(`/api/reviews?${filter}${query}`);
+
+    expect(response.status).toBe(400);
+    expect(requireSession).not.toHaveBeenCalled();
+  });
+});

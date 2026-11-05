@@ -144,6 +144,11 @@ Do not log or commit returned session tokens.
 | POST | `/api/profile` | Legacy profile creation; deprecated for new clients |
 | PATCH | `/api/profile/me` | Update the authenticated user's profile |
 | GET	| `/api/music/search` |	Search Deezer tracks with pagination
+| POST | `/api/reviews` | Create a review for a Deezer track (authentication required) |
+| GET | `/api/reviews` | List reviews by song or profile |
+| GET | `/api/reviews/:reviewId` | Retrieve a review with public author information |
+| PATCH | `/api/reviews/:reviewId` | Update an owned review |
+| DELETE | `/api/reviews/:reviewId` | Delete an owned review and its likes and comments |
 
 
 ### Music search (Deezer)
@@ -214,6 +219,138 @@ The endpoint returns an empty `tracks` array when no matches are found.
 | `503` | `DEEZER_RATE_LIMITED` | Deezer reports a quota/rate-limit error; includes `Retry-After: 5` |
 | `504` | `DEEZER_TIMEOUT` | Deezer request timed out |
 | `500` | `INTERNAL_ERROR` | Unexpected server error |
+
+
+### Create a song review
+
+`POST /api/reviews` allows authenticated users to submit a review
+for a Deezer track.
+
+The endpoint validates the request, associates the review with the
+authenticated user's profile, and verifies song metadata through
+Deezer when the song is not already stored in MongoDB.
+
+**Example request:**
+
+```json
+{
+  "provider": "deezer",
+  "trackId": "123456789",
+  "rating": 4.5,
+  "text": "Great song!",
+  "annotations": [
+    {
+      "excerpt": "Example lyrics",
+      "text": "My interpretation of these lyrics."
+    }
+  ]
+}
+```
+
+**Validation rules:**
+
+- `provider`: Currently only `deezer` is supported.
+- `trackId`: Positive numeric string.
+- `rating`: Between 1 and 5 in quarter-star increments.
+- `text`: Required, 1–5000 characters after trimming.
+- `annotations`: Optional array of up to 10 entries.
+- Each annotation requires an `excerpt` (1–300 characters)
+  and `text` (1–1000 characters).
+- Unexpected request fields are rejected.
+
+**Database behavior:**
+
+- Songs are uniquely identified by provider and providerTrackId.
+- Each user profile can review a particular song only once.
+- Existing songs are reused instead of creating duplicates.
+- Creating a new song and its first review uses a MongoDB
+  transaction so both operations succeed or both are rolled back.
+- If review creation fails for an existing song, the existing
+  song and its previous reviews remain unchanged.
+- Concurrent song creation is handled using a unique database
+  index and bounded retry logic.
+
+**Response codes:**
+
+| Status | Meaning |
+|---|---|
+| 201 | Review created successfully |
+| 400 | Invalid request data |
+| 401 | Authentication required |
+| 404 | User profile not found |
+| 409 | User has already reviewed this song |
+| 502/503/504 | Deezer or upstream service failure |
+| 500 | Unexpected server error |
+
+The endpoint uses the authenticated session to determine review
+ownership. Clients cannot submit their own profileId or songId.
+
+### Read reviews
+
+Review retrieval and listings are public.
+
+GET /api/reviews/:reviewId returns:
+
+- `review`: review fields, timestamps, and an `author` object.
+- Author fields: `_id`, `username`, `displayName`, and optional `avatarUrl`.
+- `author` is null when the associated profile no longer exists.
+- Authentication records and profile userId are not included.
+
+GET /api/reviews requires exactly one filter:
+
+- `songId`: internal MongoDB song ID.
+- `profileId`: internal MongoDB profile ID.
+
+Optional pagination:
+
+- `page`: integer from 1–1000; default 1.
+- `limit`: integer from 1–25; default 10.
+
+Listings return `reviews`, `page`, `pageSize`, `total`, and `hasMore`.
+Results sort by createdAt descending, then _id descending.
+No matches return an empty array with HTTP 200.
+
+Examples:
+
+GET /api/reviews?songId=000000000000000000000101&page=1&limit=10
+GET /api/reviews?profileId=000000000000000000000102
+
+### Update a review
+
+PATCH /api/reviews/:reviewId requires authentication and ownership.
+
+Accepts a nonempty subset of:
+
+- `rating`: 1–5 in quarter-star increments.
+- `text`: 1–5000 characters after trimming.
+- `annotations`: up to 10 entries using the creation rules.
+
+Omitted fields remain unchanged. An empty annotations array clears
+annotations. Null annotations, unknown fields, and changes to IDs,
+ownership, song references, or timestamps are rejected.
+
+Success returns HTTP 200 with `{ "review": ... }`.
+
+### Delete a review
+
+DELETE /api/reviews/:reviewId requires authentication and ownership.
+
+Deletes the review, its likes, and its comments in one MongoDB transaction.
+The song, author profiles, and unrelated records remain unchanged.
+If any deletion fails, all transaction changes roll back.
+
+Success returns HTTP 204 with no response body.
+
+### Review management errors
+
+- HTTP 400: malformed IDs, invalid query parameters, or invalid updates.
+- HTTP 401: authentication required for writes.
+- HTTP 403: the authenticated user does not own the review.
+- HTTP 404: review not found, or the authenticated writer has no profile.
+- HTTP 500: unexpected server failure.
+
+Reading a review with a missing author still returns HTTP 200.
+
 
 ### Profile updates
 
@@ -299,6 +436,17 @@ Automated coverage includes:
 - Friendship pair generation and self-request rejection
 - Deezer song mapping and pagination, empty results, cache hits and expiration, concurrent-request deduplication, rate limiting, quota/upstream errors, and timeout/network failures
 
+Tests are grouped by feature using Vitest `describe` blocks:
+
+- `health.test.js`: database health checks.
+- `auth.test.js`: verification, sessions, password reset, and profile recovery.
+- `profile.route.test.js`: profile retrieval, updates, validation, and ownership.
+- `helpers/auth.js`: shared registration, verification, login, and cleanup helpers.
+
+Each extracted test creates its own account and cleans up its records.
+
+
+
 **Deezer music service tests:** Run the focused Vitest suite from `api/`:
 
 ```bash
@@ -326,6 +474,43 @@ Tests clean up their user, profile, account, and session records.
 These tests also run in GitHub Actions. Google login and production email
 delivery require separate manual verification.
 
+
+### Review endpoint tests
+
+The review endpoint uses Vitest, Supertest, and a dedicated
+MongoDB test database to verify request handling and database
+transactions.
+
+Run the review endpoint tests from `api/`:
+
+```bash
+npm run test:reviews:route
+```
+
+The tests cover:
+
+- Creating a new Song and its first Review.
+- Rolling back Song creation when the first Review fails.
+- Adding a Review to an existing Song.
+- Preserving an existing Song and its reviews after a failed
+  Review submission.
+- Rejecting duplicate reviews from the same user.
+- Rejecting invalid review requests.
+- Handling Deezer metadata retrieval failures.
+- Handling concurrent reviews without duplicating Songs.
+
+Authentication and Deezer responses are mocked. MongoDB is real
+so transaction rollback and database constraints can be verified.
+
+Tests use the separate `echosystem_test` database. Test data is
+cleared automatically and must not contain important records.
+
+Run the complete API test suite:
+
+```bash
+npm test
+```
+
 ## Code organization
 
 | Path | Responsibility |
@@ -344,7 +529,8 @@ delivery require separate manual verification.
 | `../database/` | Database documentation and optional demo seeds |
 | `services/ensure-profile.js` | Allocate usernames and create missing profiles |
 | `services/deezer.js` | Deezer API integration, data mapping, caching, request deduplication, rate limiting, and errors |
-| `tests/music.test.js` | Mock-based Deezer service unit tests |
+| `tests/unit/music.test.js` | Mock-based Deezer service unit tests |
+| `tests/integration/reviews.route.test.js` | Integration tests for review creation, transaction rollback, and concurrency |
 
 The Better Auth handler must be mounted before `express.json()`.
 

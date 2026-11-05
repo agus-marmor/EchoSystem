@@ -41,14 +41,6 @@ jobs:
     timeout-minutes: 15
 
     services:
-      mongo:
-        image: mongo:8.0
-        options: >-
-          --health-cmd "mongosh --quiet --eval 'quit(db.adminCommand(\"ping\").ok ? 0 : 1)'"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-
       mailpit:
         image: axllent/mailpit:latest
 
@@ -57,6 +49,63 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Start MongoDB replica set
+        env:
+          CI_NETWORK: ${{ job.services.mailpit.network }}
+        run: |
+          docker run -d \
+            --name echosystem-ci-mongo \
+            --network "$CI_NETWORK" \
+            --network-alias mongo \
+            mongo:8.0 \
+            mongod --replSet rs0 --bind_ip_all
+
+          ready=false
+          for attempt in {1..30}; do
+            if docker exec echosystem-ci-mongo \
+              mongosh --quiet --eval \
+              'quit(db.adminCommand({ping: 1}).ok ? 0 : 1)' \
+              >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [[ "$ready" != true ]]; then
+            echo "MongoDB did not start."
+            exit 1
+          fi
+
+          docker exec echosystem-ci-mongo \
+            mongosh --quiet --eval '
+              const result = rs.initiate({
+                _id: "rs0",
+                members: [{ _id: 0, host: "mongo:27017" }]
+              });
+
+              if (result.ok !== 1) {
+                throw new Error("Replica set initialization failed");
+              }
+            '
+
+          primary=false
+          for attempt in {1..30}; do
+            if docker exec echosystem-ci-mongo \
+              mongosh --quiet --eval \
+              'quit(db.hello().isWritablePrimary ? 0 : 1)' \
+              >/dev/null 2>&1; then
+              primary=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [[ "$primary" != true ]]; then
+            echo "MongoDB did not become PRIMARY."
+            exit 1
+          fi
+
       - name: Build API development image
         run: docker build --pull -f api/Dockerfile.dev -t echosystem-api-ci ./api
 
@@ -64,10 +113,20 @@ jobs:
         run: docker run --rm echosystem-api-ci node --check server.js
 
       - name: Run API integration tests
+        env:
+          CI_NETWORK: ${{ job.services.mailpit.network }}
         run: |
           docker run --rm \
-            --network "${{ job.services.mongo.network }}" \
+            --network "$CI_NETWORK" \
             echosystem-api-ci npm test
+
+      - name: MongoDB diagnostics
+        if: failure()
+        run: docker logs --tail 100 echosystem-ci-mongo || true
+
+      - name: Remove CI MongoDB container
+        if: always()
+        run: docker rm -f -v echosystem-ci-mongo || true
 
   compose:
     name: Compose configuration
