@@ -365,6 +365,17 @@ Automated coverage includes:
 - Friendship pair generation and self-request rejection
 - Deezer song mapping and pagination, empty results, cache hits and expiration, concurrent-request deduplication, rate limiting, quota/upstream errors, and timeout/network failures
 
+Tests are grouped by feature using Vitest `describe` blocks:
+
+- `health.test.js`: database health checks.
+- `auth.test.js`: verification, sessions, password reset, and profile recovery.
+- `profile.route.test.js`: profile retrieval, updates, validation, and ownership.
+- `helpers/auth.js`: shared registration, verification, login, and cleanup helpers.
+
+Each extracted test creates its own account and cleans up its records.
+
+
+
 **Deezer music service tests:** Run the focused Vitest suite from `api/`:
 
 ```bash
@@ -447,8 +458,8 @@ npm test
 | `../database/` | Database documentation and optional demo seeds |
 | `services/ensure-profile.js` | Allocate usernames and create missing profiles |
 | `services/deezer.js` | Deezer API integration, data mapping, caching, request deduplication, rate limiting, and errors |
-| `tests/music.test.js` | Mock-based Deezer service unit tests |
-| `tests/reviews.route.test.js` | Integration tests for review creation, transaction rollback, and concurrency |
+| `tests/unit/music.test.js` | Mock-based Deezer service unit tests |
+| `tests/integration/reviews.route.test.js` | Integration tests for review creation, transaction rollback, and concurrency |
 
 The Better Auth handler must be mounted before `express.json()`.
 

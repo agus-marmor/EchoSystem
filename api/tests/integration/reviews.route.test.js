@@ -17,7 +17,7 @@ import mongoose from "mongoose";
 // Mock authentication so tests don't require Better Auth login.
 const testUsers = vi.hoisted(() => ({ ids: [] }));
 
-vi.mock("../middleware/require-session.js", () => ({
+vi.mock("../../middleware/require-session.js", () => ({
   requireSession(req, _res, next) {
     const index = req.headers["x-test-user"] === "two" ? 1 : 0;
 
@@ -30,7 +30,7 @@ vi.mock("../middleware/require-session.js", () => ({
 }));
 
 // Mock Deezer to avoid real external API requests.
-vi.mock("../services/deezer.js", () => {
+vi.mock("../../services/deezer.js", () => {
   class DeezerError extends Error {
     constructor(status, code, message) {
       super(message);
@@ -47,11 +47,11 @@ vi.mock("../services/deezer.js", () => {
   };
 });
 
-import reviewRouter from "../routes/reviews.js";
-import { deezerService, DeezerError } from "../services/deezer.js";
-import Song from "../models/song.js";
-import Review from "../models/review.js";
-import Profile from "../models/profile.js";
+import reviewRouter from "../../routes/reviews.js";
+import { deezerService, DeezerError } from "../../services/deezer.js";
+import Song from "../../models/song.js";
+import Review from "../../models/review.js";
+import Profile from "../../models/profile.js";
 
 // Create a small Express application for testing.
 const app = express();
@@ -220,16 +220,16 @@ describe("POST /api/reviews - MongoDB transactions", () => {
 
   // TEST 2
   it("rolls back the new Song if Review creation fails", async () => {
+    let transactionActive = false;
+    let pendingSong = null;
+
     const createReviewSpy = vi
       .spyOn(Review, "create")
       .mockImplementationOnce(async (_documents, options) => {
-        // Prove the Song was written inside the transaction before failure.
-        expect(options.session.inTransaction()).toBe(true);
+        transactionActive = options.session.inTransaction();
 
-        const pendingSong = await Song.findOne(songFilter)
+        pendingSong = await Song.findOne(songFilter)
           .session(options.session);
-
-        expect(pendingSong).not.toBeNull();
 
         throw new Error("Simulated review write failure");
       });
@@ -237,6 +237,8 @@ describe("POST /api/reviews - MongoDB transactions", () => {
     const response = await postReview();
 
     expect(createReviewSpy).toHaveBeenCalledTimes(1);
+    expect(transactionActive).toBe(true);
+    expect(pendingSong).not.toBeNull();
     expect(response.status).toBe(500);
     expect(await Song.countDocuments(songFilter)).toBe(0);
     expect(await Review.countDocuments()).toBe(0);

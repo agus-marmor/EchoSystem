@@ -5,7 +5,7 @@ import express from "express";
 
 // Mock the Deezer service before loading the Express router.
 // This prevents tests from contacting the real Deezer API.
-vi.mock("../services/deezer.js", () => {
+vi.mock("../../services/deezer.js", () => {
   class DeezerError extends Error {
     constructor(status, code, message) {
       super(message);
@@ -23,8 +23,8 @@ vi.mock("../services/deezer.js", () => {
   };
 });
 
-import musicRouter from "../routes/music.js";
-import { deezerService, DeezerError } from "../services/deezer.js";
+import musicRouter from "../../routes/music.js";
+import { deezerService, DeezerError } from "../../services/deezer.js";
 
 // Create a small Express app for testing.
 const app = express();
