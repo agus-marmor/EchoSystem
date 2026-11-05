@@ -270,3 +270,45 @@ jobs:
           remote_dir="/home/ubuntu/echosystem/deployments/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           ssh production-api \
             "bash '$remote_dir/deploy-api.sh' '$IMAGE'"
+  publish-web:
+    name: Publish frontend image
+    needs: [web, api, compose]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Sign in to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" |
+            docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and publish frontend image
+        env:
+          IMAGE: ghcr.io/agus-marmor/echosystem-web
+        run: |
+          docker build --pull --platform linux/amd64 \
+            --build-arg NEXT_PUBLIC_API_URL=https://api.echosystem.social \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -f web/Dockerfile \
+            -t "$IMAGE:$GITHUB_SHA" \
+            ./web
+          docker push "$IMAGE:$GITHUB_SHA"
+      - name: Build frontend production image
+        run: |
+          docker build --platform linux/amd64 \
+            --build-arg NEXT_PUBLIC_API_URL=https://api.echosystem.social \
+            -f web/Dockerfile \
+            -t echosystem-web-ci:production \
+            ./web
