@@ -1,5 +1,4 @@
-
-import React from 'react';
+import React from "react";
 import {
   View,
   Text,
@@ -8,15 +7,16 @@ import {
   Pressable,
   Image,
   useWindowDimensions,
-} from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Avatar, HeroUINativeProvider } from 'heroui-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import './global.css';
+} from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { Avatar, HeroUINativeProvider } from "heroui-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import "./global.css";
+
 
 // Cover of Mirame a los Ojos by Rafael Blanco
-const COVER = require('./assets/roloepana.jpg');
+const COVER = require("./assets/roloepana.jpg");
 
 // Lyrics
 const lyrics = `Mírame a los ojos y
@@ -45,10 +45,7 @@ function Cover({ small = false }) {
 
 function HeaderButton({ children }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      style={styles.headerButton}
-    >
+    <Pressable accessibilityRole="button" style={styles.headerButton}>
       <Text style={styles.buttonIcon}>{children}</Text>
     </Pressable>
   );
@@ -78,10 +75,8 @@ export default function App() {
               <Text style={styles.pageLabel}>Song Page</Text>
 
               <View style={styles.frame}>
-
                 {/* Header */}
                 <View style={styles.header}>
-
                   {/* Back button */}
                   <HeaderButton>‹</HeaderButton>
 
@@ -99,10 +94,16 @@ export default function App() {
                   </View>
 
                   {/* Profile button using HeroUI Native */}
-                  <Avatar size="md">
-                    <Avatar.Fallback>JD</Avatar.Fallback>
-                  </Avatar>
-
+                  <Image
+                    source={{
+                      uri: "https://charts-static.billboard.com/img/2003/03/kanye-west-0wf-344x344.jpg",
+                    }}
+                    style={{ width: 40, height: 40, borderRadius: 40 }}
+                    onLoad={() => console.log("IMAGE LOADED")}
+                    onError={(event) =>
+                      console.log("IMAGE ERROR:", event.nativeEvent.error)
+                    }
+                  />
                   {/* Menu button */}
                   <Pressable
                     accessibilityRole="button"
@@ -110,66 +111,52 @@ export default function App() {
                   >
                     <Text style={styles.buttonIcon}>☰</Text>
                   </Pressable>
-
                 </View>
 
                 {/* Main content */}
                 <View style={[styles.content, wide && styles.wideContent]}>
-
                   {wide && <LyricsCard />}
 
                   {/* Song card */}
                   <View style={[styles.songCard, wide && styles.wideSongCard]}>
-
                     <View style={styles.songDetails}>
                       <Cover />
 
                       <View style={styles.songInfo}>
-                        <Text style={styles.songTitle}>
-                          Mírame a los Ojos
-                        </Text>
+                        <Text style={styles.songTitle}>Mírame a los Ojos</Text>
 
-                        <Text style={styles.artist}>
-                          Rafael Blanco
-                        </Text>
+                        <Text style={styles.artist}>Rafael Blanco</Text>
 
                         <View style={styles.rating}>
                           <Text style={styles.ratingNumber}>4.2/5</Text>
                           <Text style={styles.ratingStar}>★</Text>
-                          <Text style={styles.reviewCount}>
-                            (67 Reviews)
-                          </Text>
+                          <Text style={styles.reviewCount}>(67 Reviews)</Text>
                         </View>
                       </View>
                     </View>
 
                     <View style={styles.divider} />
                     <View style={styles.songBody} />
-
                   </View>
 
                   {!wide && <LyricsCard />}
 
                   {/* More songs */}
                   <View style={[styles.moreCard, wide && styles.wideMoreCard]}>
-                    <Text style={styles.moreTitle}>
-                      More from this artist:
-                    </Text>
+                    <Text style={styles.moreTitle}>More from this artist:</Text>
 
                     {[1, 2, 3].map((item) => (
                       <View key={item} style={styles.moreSong}>
                         <Cover small />
                         <Text style={styles.moreSongTitle}>
-                          Somos{'\n'}Nulos
+                          Somos{"\n"}Nulos
                         </Text>
                       </View>
                     ))}
                   </View>
-
                 </View>
               </View>
             </ScrollView>
-
           </SafeAreaView>
         </SafeAreaProvider>
       </HeroUINativeProvider>
@@ -180,27 +167,27 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#202020',
+    backgroundColor: "#202020",
   },
   page: {
     padding: 16,
     paddingBottom: 32,
   },
   pageLabel: {
-    color: '#929292',
+    color: "#929292",
     fontSize: 14,
     marginBottom: 10,
   },
   frame: {
-    backgroundColor: '#444444',
+    backgroundColor: "#444444",
     borderWidth: 2,
-    borderColor: '#505050',
-    overflow: 'hidden',
+    borderColor: "#505050",
+    overflow: "hidden",
   },
   header: {
-    backgroundColor: '#575757',
-    flexDirection: 'row',
-    alignItems: 'center',
+    backgroundColor: "#575757",
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
     padding: 10,
   },
@@ -208,17 +195,17 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#d9d9d9',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#d9d9d9",
+    alignItems: "center",
+    justifyContent: "center",
   },
   buttonIcon: {
-    color: '#444444',
+    color: "#444444",
     fontSize: 26,
     lineHeight: 30,
   },
   headerStar: {
-    color: '#d9d9d9',
+    color: "#d9d9d9",
     fontSize: 38,
   },
   search: {
@@ -226,38 +213,38 @@ const styles = StyleSheet.create({
     minWidth: 20,
     height: 32,
     borderRadius: 22,
-    backgroundColor: '#454545',
-    justifyContent: 'center',
+    backgroundColor: "#454545",
+    justifyContent: "center",
     paddingLeft: 8,
   },
   searchIcon: {
-    color: '#d9d9d9',
+    color: "#d9d9d9",
     fontSize: 25,
   },
   menuButton: {
     width: 22,
     height: 38,
     borderRadius: 14,
-    backgroundColor: '#d9d9d9',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#d9d9d9",
+    alignItems: "center",
+    justifyContent: "center",
   },
   content: {
     padding: 18,
     gap: 22,
   },
   wideContent: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "center",
     paddingTop: 22,
     gap: 28,
   },
   songCard: {
-    backgroundColor: '#d9d9d9',
+    backgroundColor: "#d9d9d9",
     borderTopLeftRadius: 42,
     borderTopRightRadius: 42,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   wideSongCard: {
     flex: 1,
@@ -271,73 +258,73 @@ const styles = StyleSheet.create({
   cover: {
     width: 150,
     height: 150,
-    backgroundColor: '#142018',
+    backgroundColor: "#142018",
     borderWidth: 3,
-    borderColor: '#c4c4c4',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: "#c4c4c4",
+    alignItems: "center",
+    justifyContent: "center",
   },
   coverImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
   },
   songInfo: {
     gap: 12,
   },
   songTitle: {
-    color: '#202020',
+    color: "#202020",
     fontSize: 26,
   },
   artist: {
-    color: '#242424',
+    color: "#242424",
     fontSize: 20,
-    fontStyle: 'italic',
+    fontStyle: "italic",
   },
   rating: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
     gap: 5,
     marginTop: 10,
   },
   ratingNumber: {
-    color: '#202020',
+    color: "#202020",
     fontSize: 24,
   },
   ratingStar: {
-    color: '#f5bf60',
+    color: "#f5bf60",
     fontSize: 34,
   },
   reviewCount: {
-    color: '#202020',
+    color: "#202020",
     fontSize: 19,
   },
   divider: {
     height: 1,
-    backgroundColor: '#eeeeee',
+    backgroundColor: "#eeeeee",
   },
   songBody: {
     minHeight: 100,
   },
   lyricsCard: {
-    backgroundColor: '#d9d9d9',
+    backgroundColor: "#d9d9d9",
     borderRadius: 42,
     padding: 24,
     flexShrink: 1,
   },
   lyricsTitle: {
-    color: '#202020',
+    color: "#202020",
     fontSize: 27,
     marginBottom: 24,
   },
   lyricsText: {
-    color: '#202020',
+    color: "#202020",
     fontSize: 18,
     lineHeight: 23,
   },
   moreCard: {
-    backgroundColor: '#d9d9d9',
+    backgroundColor: "#d9d9d9",
     borderTopLeftRadius: 42,
     borderTopRightRadius: 42,
     padding: 24,
@@ -348,12 +335,12 @@ const styles = StyleSheet.create({
     marginTop: 155,
   },
   moreTitle: {
-    color: '#151515',
+    color: "#151515",
     fontSize: 18,
   },
   moreSong: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
   },
   smallCover: {
@@ -362,7 +349,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   moreSongTitle: {
-    color: '#202020',
+    color: "#202020",
     fontSize: 17,
     flexShrink: 1,
   },
