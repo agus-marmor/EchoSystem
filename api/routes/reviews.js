@@ -1,21 +1,22 @@
 
 import { Router } from "express";
 import mongoose from "mongoose";
-
+import { validateReviewFields } from "../validation/review.js";
 import Song from "../models/song.js";
 import Review from "../models/review.js";
 import Profile from "../models/profile.js";
 import { requireSession } from "../middleware/require-session.js";
 import { deezerService, DeezerError } from "../services/deezer.js";
+import ReviewLike from "../models/review-like.js";
+import ReviewComment from "../models/review-comment.js";
 
 const router = Router();
 
-// Every review request must come from a logged-in user.
-router.use(requireSession);
+
 
 
 // POST /api/reviews
-router.post("/", async (req, res, next) => {
+router.post("/", requireSession, async (req, res, next) => {
   try {
     const body = req.body;
 
@@ -30,64 +31,39 @@ router.post("/", async (req, res, next) => {
       return res.status(400).json({ error: "Unexpected review fields" });
     }
 
-    const { provider, trackId, rating, text } = body;
-    const annotations = body.annotations ?? [];
+    const { provider, trackId } = body;
 
     if (provider !== "deezer") {
-      return res.status(400).json({ error: "Unsupported music provider" });
+      return res.status(400).json({
+        error: "Unsupported music provider",
+      });
     }
 
     if (typeof trackId !== "string" || !/^[1-9]\d*$/.test(trackId)) {
-      return res.status(400).json({ error: "Invalid track ID" });
-    }
-
-    if (
-      typeof rating !== "number" ||
-      !Number.isFinite(rating) ||
-      rating < 1 ||
-      rating > 5 ||
-      !Number.isInteger(rating * 4)
-    ) {
       return res.status(400).json({
-        error: "Rating must be 1-5 in quarter-star increments",
+        error: "Invalid track ID",
       });
     }
 
-    if (
-      typeof text !== "string" ||
-      !text.trim() ||
-      text.trim().length > 5000
-    ) {
+    const {
+      provider: _provider,
+      trackId: _trackId,
+      ...reviewFields
+    } = body;
+
+    const validation = validateReviewFields(reviewFields);
+
+    if (validation.error) {
       return res.status(400).json({
-        error: "Review text must contain 1-5000 characters",
+        error: validation.error,
       });
     }
 
-    if (
-      !Array.isArray(annotations) ||
-      annotations.length > 10 ||
-      annotations.some(
-        (a) =>
-          !a ||
-          typeof a !== "object" ||
-          Array.isArray(a) ||
-          Object.keys(a).some((key) => !["excerpt", "text"].includes(key)) ||
-          typeof a.excerpt !== "string" ||
-          !a.excerpt.trim() ||
-          a.excerpt.trim().length > 300 ||
-          typeof a.text !== "string" ||
-          !a.text.trim() ||
-          a.text.trim().length > 1000
-      )
-    ) {
-      return res.status(400).json({ error: "Invalid annotations" });
-    }
-
-    const cleanAnnotations = annotations.map((a) => ({
-      excerpt: a.excerpt.trim(),
-      text: a.text.trim(),
-    }));
-
+    const {
+      rating,
+      text,
+      annotations: cleanAnnotations,
+    } = validation.value;
 
     // 2. Find the current user's profile.
     const userId = new mongoose.Types.ObjectId(
@@ -276,6 +252,325 @@ router.post("/", async (req, res, next) => {
 
     // Unexpected errors go to Express error handling.
     next(error);
+  }
+});
+
+// GET /api/reviews/:reviewId
+router.get("/:reviewId", async (req, res, next) => {
+  try {
+    const { reviewId } = req.params;
+
+    if (!/^[a-fA-F0-9]{24}$/.test(reviewId)) {
+      return res.status(400).json({
+        error: "Invalid review ID",
+      });
+    }
+
+    const review = await Review.findById(reviewId)
+      .select(
+        "_id profileId songId rating text annotations createdAt updatedAt"
+      )
+      .lean();
+
+    if (!review) {
+      return res.status(404).json({
+        error: "Review not found",
+      });
+    }
+
+    const author = await Profile.findById(review.profileId)
+      .select("_id username displayName avatarUrl")
+      .lean();
+
+    return res.status(200).json({
+      review: {
+        ...review,
+        author,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/reviews?songId=...&page=1&limit=10
+// GET /api/reviews?profileId=...&page=1&limit=10
+router.get("/", async (req, res, next) => {
+  try {
+    const allowedQueryFields = ["songId", "profileId", "page", "limit"];
+
+    if (
+      Object.keys(req.query).some(
+        (key) => !allowedQueryFields.includes(key)
+      )
+    ) {
+      return res.status(400).json({
+        error: "Unexpected query parameters",
+      });
+    }
+
+    const { songId, profileId } = req.query;
+
+    if ((songId === undefined) === (profileId === undefined)) {
+      return res.status(400).json({
+        error: "Provide exactly one of songId or profileId",
+      });
+    }
+
+    const field = songId !== undefined ? "songId" : "profileId";
+    const id = req.query[field];
+
+    if (typeof id !== "string" || !/^[a-fA-F0-9]{24}$/.test(id)) {
+      return res.status(400).json({
+        error: `Invalid ${field}`,
+      });
+    }
+
+    const pageValue = req.query.page ?? "1";
+    const limitValue = req.query.limit ?? "10";
+
+    if (
+      typeof pageValue !== "string" ||
+      typeof limitValue !== "string" ||
+      !/^[1-9]\d*$/.test(pageValue) ||
+      !/^[1-9]\d*$/.test(limitValue)
+    ) {
+      return res.status(400).json({
+        error: "Invalid pagination",
+      });
+    }
+
+    const page = Number(pageValue);
+    const limit = Number(limitValue);
+
+    if (
+      !Number.isSafeInteger(page) ||
+      page > 1000 ||
+      !Number.isSafeInteger(limit) ||
+      limit > 25
+    ) {
+      return res.status(400).json({
+        error: "Page must be 1-1000 and limit must be 1-25",
+      });
+    }
+
+    const filter = {
+      [field]: new mongoose.Types.ObjectId(id),
+    };
+
+    const [reviews, total] = await Promise.all([
+      Review.find(filter)
+        .select(
+          "_id profileId songId rating text annotations createdAt updatedAt"
+        )
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Review.countDocuments(filter),
+    ]);
+
+    const authorIds = [
+      ...new Set(reviews.map((review) => review.profileId.toString())),
+    ];
+
+    const authors = await Profile.find({
+      _id: { $in: authorIds },
+    })
+      .select("_id username displayName avatarUrl")
+      .lean();
+
+    const authorsById = new Map(
+      authors.map((author) => [author._id.toString(), author])
+    );
+
+    return res.status(200).json({
+      reviews: reviews.map((review) => ({
+        ...review,
+        author: authorsById.get(review.profileId.toString()) ?? null,
+      })),
+      page,
+      pageSize: limit,
+      total,
+      hasMore: page * limit < total,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PATCH /api/reviews/:reviewId
+router.patch("/:reviewId", requireSession, async (req, res, next) => {
+  try {
+    const { reviewId } = req.params;
+
+    if (!/^[a-fA-F0-9]{24}$/.test(reviewId)) {
+      return res.status(400).json({
+        error: "Invalid review ID",
+      });
+    }
+
+    const validation = validateReviewFields(req.body, {
+      partial: true,
+    });
+
+    if (validation.error) {
+      return res.status(400).json({
+        error: validation.error,
+      });
+    }
+
+    const profile = await Profile.findOne({
+      userId: req.authSession.user.id,
+    })
+      .select("_id")
+      .lean();
+
+    if (!profile) {
+      return res.status(404).json({
+        error: "Profile not found",
+      });
+    }
+
+    const existing = await Review.findById(reviewId)
+      .select("profileId")
+      .lean();
+
+    if (!existing) {
+      return res.status(404).json({
+        error: "Review not found",
+      });
+    }
+
+    if (!existing.profileId.equals(profile._id)) {
+      return res.status(403).json({
+        error: "You can only edit your own reviews",
+      });
+    }
+
+    const review = await Review.findOneAndUpdate(
+      {
+        _id: reviewId,
+        profileId: profile._id,
+      },
+      { $set: validation.value },
+      {
+        returnDocument: "after",
+        runValidators: true,
+      }
+    )
+      .select(
+        "_id profileId songId rating text annotations createdAt updatedAt"
+      )
+      .lean();
+
+    if (!review) {
+      return res.status(404).json({
+        error: "Review not found",
+      });
+    }
+
+    return res.status(200).json({ review });
+  } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      return res.status(400).json({
+        error: "Invalid review data",
+      });
+    }
+
+    next(error);
+  }
+});
+
+// DELETE /api/reviews/:reviewId
+router.delete("/:reviewId", requireSession, async (req, res, next) => {
+  let session;
+
+  try {
+    const { reviewId } = req.params;
+
+    if (!/^[a-fA-F0-9]{24}$/.test(reviewId)) {
+      return res.status(400).json({
+        error: "Invalid review ID",
+      });
+    }
+
+    const profile = await Profile.findOne({
+      userId: req.authSession.user.id,
+    })
+      .select("_id")
+      .lean();
+
+    if (!profile) {
+      return res.status(404).json({
+        error: "Profile not found",
+      });
+    }
+
+    session = await mongoose.startSession();
+
+    const outcome = await session.withTransaction(async () => {
+      const review = await Review.findById(reviewId)
+        .select("profileId")
+        .session(session)
+        .lean();
+
+      if (!review) {
+        return "missing";
+      }
+
+      if (!review.profileId.equals(profile._id)) {
+        return "forbidden";
+      }
+
+      await ReviewLike.deleteMany(
+        { reviewId: review._id },
+        { session }
+      );
+
+      await ReviewComment.deleteMany(
+        { reviewId: review._id },
+        { session }
+      );
+
+      const result = await Review.deleteOne(
+        {
+          _id: review._id,
+          profileId: profile._id,
+        },
+        { session }
+      );
+
+      if (result.deletedCount !== 1) {
+        throw new Error("Review deletion did not complete");
+      }
+
+      return "deleted";
+    });
+
+    if (outcome === "missing") {
+      return res.status(404).json({
+        error: "Review not found",
+      });
+    }
+
+    if (outcome === "forbidden") {
+      return res.status(403).json({
+        error: "You can only delete your own reviews",
+      });
+    }
+
+    if (outcome !== "deleted") {
+      throw new Error("Unexpected review deletion outcome");
+    }
+
+    return res.status(204).end();
+  } catch (error) {
+    next(error);
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
   }
 });
 

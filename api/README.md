@@ -145,6 +145,10 @@ Do not log or commit returned session tokens.
 | PATCH | `/api/profile/me` | Update the authenticated user's profile |
 | GET	| `/api/music/search` |	Search Deezer tracks with pagination
 | POST | `/api/reviews` | Create a review for a Deezer track (authentication required) |
+| GET | `/api/reviews` | List reviews by song or profile |
+| GET | `/api/reviews/:reviewId` | Retrieve a review with public author information |
+| PATCH | `/api/reviews/:reviewId` | Update an owned review |
+| DELETE | `/api/reviews/:reviewId` | Delete an owned review and its likes and comments |
 
 
 ### Music search (Deezer)
@@ -280,6 +284,73 @@ Deezer when the song is not already stored in MongoDB.
 
 The endpoint uses the authenticated session to determine review
 ownership. Clients cannot submit their own profileId or songId.
+
+### Read reviews
+
+Review retrieval and listings are public.
+
+GET /api/reviews/:reviewId returns:
+
+- `review`: review fields, timestamps, and an `author` object.
+- Author fields: `_id`, `username`, `displayName`, and optional `avatarUrl`.
+- `author` is null when the associated profile no longer exists.
+- Authentication records and profile userId are not included.
+
+GET /api/reviews requires exactly one filter:
+
+- `songId`: internal MongoDB song ID.
+- `profileId`: internal MongoDB profile ID.
+
+Optional pagination:
+
+- `page`: integer from 1–1000; default 1.
+- `limit`: integer from 1–25; default 10.
+
+Listings return `reviews`, `page`, `pageSize`, `total`, and `hasMore`.
+Results sort by createdAt descending, then _id descending.
+No matches return an empty array with HTTP 200.
+
+Examples:
+
+GET /api/reviews?songId=000000000000000000000101&page=1&limit=10
+GET /api/reviews?profileId=000000000000000000000102
+
+### Update a review
+
+PATCH /api/reviews/:reviewId requires authentication and ownership.
+
+Accepts a nonempty subset of:
+
+- `rating`: 1–5 in quarter-star increments.
+- `text`: 1–5000 characters after trimming.
+- `annotations`: up to 10 entries using the creation rules.
+
+Omitted fields remain unchanged. An empty annotations array clears
+annotations. Null annotations, unknown fields, and changes to IDs,
+ownership, song references, or timestamps are rejected.
+
+Success returns HTTP 200 with `{ "review": ... }`.
+
+### Delete a review
+
+DELETE /api/reviews/:reviewId requires authentication and ownership.
+
+Deletes the review, its likes, and its comments in one MongoDB transaction.
+The song, author profiles, and unrelated records remain unchanged.
+If any deletion fails, all transaction changes roll back.
+
+Success returns HTTP 204 with no response body.
+
+### Review management errors
+
+- HTTP 400: malformed IDs, invalid query parameters, or invalid updates.
+- HTTP 401: authentication required for writes.
+- HTTP 403: the authenticated user does not own the review.
+- HTTP 404: review not found, or the authenticated writer has no profile.
+- HTTP 500: unexpected server failure.
+
+Reading a review with a missing author still returns HTTP 200.
+
 
 ### Profile updates
 
