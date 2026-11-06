@@ -43,13 +43,17 @@ This starts:
 "additional privileges requested: pass "--allow=fs.read=mobile\\app\\Dockerfile.dev" to grant requested privileges" 
 
 Run these commands:
+```powershell
 - docker build -t echosystem-mobile -f ./mobile/app/Dockerfile.dev ./mobile/app
 - docker compose up -d --no-build mobile
 - docker compose watch --no-up mobile
+```
 
 Then, in another terminal run these comands: 
 - cd to the root folder. Example: (cd C:\Users\deran\Echosystem)
+```powershell
 - docker compose logs --follow --tail 80 mobile
+```
 
 ### Open the development environment
 
