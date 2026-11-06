@@ -37,3 +37,12 @@ I set up the folders to keep the frontend organized as we start adding features.
 - [ ] Work on the homepage and song pages
 - [ ] Connect frontend to backend
 - [ ] Test and clean up the UI
+
+
+### Production deployment
+
+The frontend runs on Oracle Cloud at [echosystem.social](https://echosystem.social).
+GitHub Actions deploys it after CI passes on `master`.
+
+See the [frontend deployment guide](./DEPLOYMENT.md) for setup, verification,
+and rollback instructions.
