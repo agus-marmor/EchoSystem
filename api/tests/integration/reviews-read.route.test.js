@@ -11,6 +11,7 @@ import {
 import express from "express";
 import request from "supertest";
 import mongoose from "mongoose";
+import ReviewComment from "../../models/review-comment.js";
 
 // Public reads must work even when authentication would reject the request.
 vi.mock("../../middleware/require-session.js", () => ({
@@ -40,7 +41,7 @@ beforeAll(async () => {
   if (
     process.env.NODE_ENV !== "test" ||
     process.env.MONGODB_URI !==
-      "mongodb://mongo:27017/echosystem_test"
+    "mongodb://mongo:27017/echosystem_test"
   ) {
     throw new Error("Review tests require the isolated test database.");
   }
@@ -48,8 +49,10 @@ beforeAll(async () => {
   await mongoose.connect(process.env.MONGODB_URI);
   await Profile.createCollection();
   await Review.createCollection();
+  await ReviewComment.createCollection();
   await Profile.createIndexes();
   await Review.createIndexes();
+  await ReviewComment.createIndexes();
 });
 
 beforeEach(async () => {
@@ -84,6 +87,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  await ReviewComment.deleteMany({ reviewId });
   await Review.deleteMany({
     _id: { $in: [reviewId, ...extraReviewIds] },
   });
@@ -330,9 +334,9 @@ describe("GET /api/reviews", () => {
   ])("rejects %s", async (description, query) => {
     const filter =
       description === "no filter" ||
-      description === "both filters" ||
-      description === "invalid ID" ||
-      description === "repeated filter"
+        description === "both filters" ||
+        description === "invalid ID" ||
+        description === "repeated filter"
         ? ""
         : `songId=${review.songId}&`;
 
@@ -341,5 +345,99 @@ describe("GET /api/reviews", () => {
 
     expect(response.status).toBe(400);
     expect(requireSession).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/reviews/:reviewId/comments", () => {
+  function getComments(id = reviewId, query = {}) {
+    return request(app).get(`/api/reviews/${id}/comments`).query(query);
+  }
+
+  it("lists comments publicly, oldest first, with a stable tie-breaker", async () => {
+    const sameTime = new Date("2026-01-01T00:00:00.000Z");
+    const [first, second, newest] = await ReviewComment.create([
+      { reviewId, profileId, text: "First", createdAt: sameTime },
+      { reviewId, profileId, text: "Second", createdAt: sameTime },
+      {
+        reviewId,
+        profileId,
+        text: "Newest",
+        createdAt: new Date("2026-01-02T00:00:00.000Z"),
+      },
+    ]);
+
+    const tiedIds = [first.id, second.id].sort();
+
+    const pageOne = await getComments(reviewId, { page: 1, limit: 2 });
+
+    expect(pageOne.status).toBe(200);
+    expect(requireSession).not.toHaveBeenCalled();
+    expect(pageOne.body).toMatchObject({
+      page: 1,
+      pageSize: 2,
+      total: 3,
+      hasMore: true,
+    });
+    expect(pageOne.body.comments.map(({ _id }) => _id)).toEqual(tiedIds);
+    expect(pageOne.body.comments[0].author).toEqual({
+      _id: profileId.toString(),
+      username: profile.username,
+      displayName: profile.displayName,
+      avatarUrl: profile.avatarUrl,
+    });
+
+    const pageTwo = await getComments(reviewId, { page: 2, limit: 2 });
+
+    expect(pageTwo.status).toBe(200);
+    expect(pageTwo.body.hasMore).toBe(false);
+    expect(pageTwo.body.comments.map(({ _id }) => _id)).toEqual([newest.id]);
+  });
+
+  it("returns an empty list for a review without comments", async () => {
+    const response = await getComments();
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      comments: [],
+      page: 1,
+      pageSize: 10,
+      total: 0,
+      hasMore: false,
+    });
+  });
+
+  it("returns null for a missing author", async () => {
+    await ReviewComment.create({
+      reviewId,
+      profileId: new mongoose.Types.ObjectId(),
+      text: "Comment by a missing profile.",
+    });
+
+    const response = await getComments();
+
+    expect(response.status).toBe(200);
+    expect(response.body.comments).toHaveLength(1);
+    expect(response.body.comments[0].author).toBeNull();
+  });
+
+  it.each([
+    { page: 0 },
+    { page: 1001 },
+    { limit: 26 },
+    { limit: "1.5" },
+    { unexpected: "value" },
+  ])("rejects invalid query %j", async (query) => {
+    expect((await getComments(reviewId, query)).status).toBe(400);
+  });
+
+  it("returns 400 for a malformed review ID", async () => {
+    expect((await getComments("invalid")).status).toBe(400);
+  });
+
+  it("returns 404 for a missing review", async () => {
+    const response = await getComments(new mongoose.Types.ObjectId());
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe("Review not found");
   });
 });

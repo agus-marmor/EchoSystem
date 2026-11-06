@@ -152,6 +152,10 @@ Do not log or commit returned session tokens.
 | GET | `/api/reviews/:reviewId/likes` | Read the like count and the caller’s like status |
 | PUT | `/api/reviews/:reviewId/like` | Like a review as the authenticated profile |
 | DELETE | `/api/reviews/:reviewId/like` | Remove the authenticated profile’s like |
+| GET | `/api/reviews/:reviewId/comments` | List comments on a review |
+| POST | `/api/reviews/:reviewId/comments` | Create a comment as the authenticated profile |
+| PATCH | `/api/reviews/:reviewId/comments/:commentId` | Edit your comment |
+| DELETE | `/api/reviews/:reviewId/comments/:commentId` | Delete your comment |
 
 ### Music search (Deezer)
 
@@ -360,6 +364,25 @@ All three endpoints return HTTP 200 with the same response shape:
 ```json
 { "count": 3, "likedByMe": true }
 ```
+### Review comments
+
+GET is public and returns `comments`, `page`, `pageSize`, `total`, and
+`hasMore`. Results sort by `createdAt` ascending, then `_id` ascending.
+`page` defaults to 1 and accepts 1–1000. `limit` defaults to 10 and accepts
+1–25. Author details are limited to `_id`, `username`, `displayName`, and
+optional `avatarUrl`. A missing profile is represented as `author: null`.
+
+POST and PATCH accept `{ "text": "My comment" }`. Text must contain
+1–2000 characters after trimming. POST returns HTTP 201 and PATCH
+returns HTTP 200, both with a `comment` object. DELETE returns HTTP 204.
+
+Writes require authentication. Only the comment author can edit or delete
+it. A comment must belong to the review in the URL. Invalid IDs, payloads,
+or pagination return 400. Unauthenticated writes return 401, edits and
+deletes by non-owners return 403, and missing resources return 404.
+
+Comment creation and review deletion coordinate through MongoDB
+transactions to prevent orphan comments.
 
 
 ### Profile updates

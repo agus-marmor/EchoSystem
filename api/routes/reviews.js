@@ -12,9 +12,8 @@ import ReviewComment from "../models/review-comment.js";
 import { updateReviewLike } from "../services/review-likes.js";
 import { fromNodeHeaders } from "better-auth/node";
 import { auth } from "../auth.js";
+import { createReviewComment } from "../services/review-comments.js";
 const router = Router();
-
-
 
 
 // POST /api/reviews
@@ -677,5 +676,218 @@ router.get("/:reviewId/likes", async (req, res, next) => {
     next(error);
   }
 });
+
+router.get("/:reviewId/comments", async (req, res, next) => {
+  try {
+    const { reviewId } = req.params;
+
+    if (!/^[a-fA-F0-9]{24}$/.test(reviewId)) {
+      return res.status(400).json({ error: "Invalid review ID" });
+    }
+
+    const { page: rawPage = "1", limit: rawLimit = "10" } = req.query;
+
+    if (
+      Object.keys(req.query).some((key) => key !== "page" && key !== "limit") ||
+      typeof rawPage !== "string" ||
+      typeof rawLimit !== "string" ||
+      !/^[1-9]\d*$/.test(rawPage) ||
+      !/^[1-9]\d*$/.test(rawLimit)
+    ) {
+      return res.status(400).json({ error: "Invalid pagination parameters" });
+    }
+
+    const page = Number(rawPage);
+    const pageSize = Number(rawLimit);
+
+    if (page > 1000 || pageSize > 25) {
+      return res.status(400).json({
+        error: "Page must be 1-1000 and limit must be 1-25",
+      });
+    }
+
+    const review = await Review.exists({ _id: reviewId });
+
+    if (!review) {
+      return res.status(404).json({ error: "Review not found" });
+    }
+
+    const filter = { reviewId: review._id };
+    const [comments, total] = await Promise.all([
+      ReviewComment.find(filter)
+        .select("_id reviewId profileId text createdAt updatedAt")
+        .sort({ createdAt: 1, _id: 1 })
+        .skip((page - 1) * pageSize)
+        .limit(pageSize)
+        .lean(),
+      ReviewComment.countDocuments(filter),
+    ]);
+
+    const authorIds = [...new Set(
+      comments.map((comment) => comment.profileId.toString())
+    )];
+
+    const authors = await Profile.find({ _id: { $in: authorIds } })
+      .select("_id username displayName avatarUrl")
+      .lean();
+
+    const authorsById = new Map(
+      authors.map((author) => [author._id.toString(), author])
+    );
+
+    return res.status(200).json({
+      comments: comments.map((comment) => ({
+        ...comment,
+        author: authorsById.get(comment.profileId.toString()) ?? null,
+      })),
+      page,
+      pageSize,
+      total,
+      hasMore: page * pageSize < total,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+function getCommentText(body) {
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    Object.keys(body).some((key) => key !== "text") ||
+    typeof body.text !== "string"
+  ) {
+    return null;
+  }
+
+  const text = body.text.trim();
+  return text.length >= 1 && text.length <= 2000 ? text : null;
+}
+
+router.post("/:reviewId/comments", requireSession, async (req, res, next) => {
+  try {
+    const { reviewId } = req.params;
+
+    if (!/^[a-fA-F0-9]{24}$/.test(reviewId)) {
+      return res.status(400).json({ error: "Invalid review ID" });
+    }
+
+    const text = getCommentText(req.body);
+
+    if (text === null) {
+      return res.status(400).json({
+        error: "Provide only comment text with 1–2000 characters",
+      });
+    }
+
+    const profile = await Profile.findOne({ userId: req.authSession.user.id })
+      .select("_id username displayName avatarUrl")
+      .lean();
+
+    if (!profile) {
+      return res.status(404).json({ error: "Profile not found" });
+    }
+
+    const comment = await createReviewComment({
+      reviewId: new mongoose.Types.ObjectId(reviewId),
+      profileId: profile._id,
+      text,
+    });
+
+    if (!comment) {
+      return res.status(404).json({ error: "Review not found" });
+    }
+
+    return res.status(201).json({
+      comment: { ...comment, author: profile },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+async function changeReviewComment(req, res, next) {
+  try {
+    const { reviewId, commentId } = req.params;
+    const objectIdPattern = /^[a-fA-F0-9]{24}$/;
+
+    if (!objectIdPattern.test(reviewId) || !objectIdPattern.test(commentId)) {
+      return res.status(400).json({ error: "Invalid review or comment ID" });
+    }
+
+    const isEdit = req.method === "PATCH";
+    const text = isEdit ? getCommentText(req.body) : null;
+
+    if (isEdit && text === null) {
+      return res.status(400).json({
+        error: "Provide only comment text with 1–2000 characters",
+      });
+    }
+
+    const profile = await Profile.findOne({
+      userId: req.authSession.user.id,
+    })
+      .select("_id username displayName avatarUrl")
+      .lean();
+
+    if (!profile) {
+      return res.status(404).json({ error: "Profile not found" });
+    }
+
+    if (!(await Review.exists({ _id: reviewId }))) {
+      return res.status(404).json({ error: "Review not found" });
+    }
+
+    const target = { _id: commentId, reviewId };
+    const ownedTarget = { ...target, profileId: profile._id };
+
+    if (isEdit) {
+      const comment = await ReviewComment.findOneAndUpdate(
+        ownedTarget,
+        { $set: { text } },
+        { returnDocument: "after", runValidators: true }
+      )
+        .select("_id reviewId profileId text createdAt updatedAt")
+        .lean();
+
+      if (comment) {
+        return res.status(200).json({
+          comment: { ...comment, author: profile },
+        });
+      }
+    } else {
+      const result = await ReviewComment.deleteOne(ownedTarget);
+
+      if (result.deletedCount === 1) {
+        return res.status(204).end();
+      }
+    }
+
+    if (await ReviewComment.exists(target)) {
+      return res.status(403).json({
+        error: "You can only modify your own comments",
+      });
+    }
+
+    return res.status(404).json({ error: "Comment not found" });
+  } catch (error) {
+    next(error);
+  }
+}
+
+router.patch(
+  "/:reviewId/comments/:commentId",
+  requireSession,
+  changeReviewComment
+);
+
+router.delete(
+  "/:reviewId/comments/:commentId",
+  requireSession,
+  changeReviewComment
+);
+
+
 
 export default router;

@@ -447,3 +447,195 @@ describe("GET /api/reviews/:reviewId/likes", () => {
     expect(response.body.error).toBe("Review not found");
   });
 });
+
+describe("POST /api/reviews/:reviewId/comments", () => {
+  function postComment(body, id = reviewIds[0]) {
+    return request(app)
+      .post(`/api/reviews/${id}/comments`)
+      .set("x-test-user", profiles[0].userId.toString())
+      .send(body);
+  }
+
+  it("trims text, uses the session profile, and allows multiple comments", async () => {
+    const first = await postComment({ text: "  First comment  " });
+    const second = await postComment({ text: "Second comment" });
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(second.body.comment._id).not.toBe(first.body.comment._id);
+
+    expect(first.body.comment).toMatchObject({
+      reviewId: reviewIds[0].toString(),
+      profileId: profiles[0].id,
+      text: "First comment",
+    });
+    expect(first.body.comment.author).toEqual({
+      _id: profiles[0].id,
+      username: profiles[0].username,
+      displayName: profiles[0].displayName,
+    });
+
+    expect(await ReviewComment.countDocuments({
+      reviewId: reviewIds[0],
+      profileId: profiles[0]._id,
+    })).toBe(2);
+  });
+
+  it("requires authentication", async () => {
+    const response = await request(app)
+      .post(`/api/reviews/${reviewIds[0]}/comments`)
+      .send({ text: "A comment" });
+
+    expect(response.status).toBe(401);
+  });
+
+  it.each([
+    ["missing text", {}],
+    ["blank text", { text: "   " }],
+    ["non-string text", { text: 123 }],
+    ["oversized text", { text: "a".repeat(2001) }],
+    ["client-supplied ownership", {
+      text: "A comment",
+      profileId: "000000000000000000000001",
+    }],
+  ])("rejects %s without creating a comment", async (_label, body) => {
+    const before = await ReviewComment.countDocuments({ reviewId: reviewIds[0] });
+
+    const response = await postComment(body);
+
+    expect(response.status).toBe(400);
+    expect(await ReviewComment.countDocuments({ reviewId: reviewIds[0] })).toBe(before);
+  });
+
+  it("returns 400 for a malformed review ID", async () => {
+    expect((await postComment({ text: "A comment" }, "invalid")).status).toBe(400);
+  });
+
+  it("returns 404 for a missing review", async () => {
+    const response = await postComment(
+      { text: "A comment" },
+      new mongoose.Types.ObjectId()
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe("Review not found");
+  });
+
+  it("removes a comment committed during overlapping review deletion", async () => {
+    const deleteOne = Review.deleteOne.bind(Review);
+    let commentResponse;
+
+    vi.spyOn(Review, "deleteOne").mockImplementationOnce(async (...args) => {
+      // Deletion has cleared existing interactions but hasn't written
+      // to the review yet.
+      commentResponse = await postComment({ text: "Concurrent comment" });
+      return deleteOne(...args);
+    });
+
+    const response = await deleteReview();
+
+    expect(commentResponse?.status).toBe(201);
+    expect(response.status).toBe(204);
+    expect(await Review.findById(reviewIds[0])).toBeNull();
+    expect(await ReviewComment.countDocuments({ reviewId: reviewIds[0] })).toBe(0);
+  });
+});
+
+describe("Review comment editing and deletion", () => {
+  let comment;
+
+  beforeEach(async () => {
+    comment = await ReviewComment.findOne({ reviewId: reviewIds[0] }).lean();
+  });
+
+  function changeComment(
+    method,
+    {
+      userId = profiles[1].userId,
+      reviewId = reviewIds[0],
+      commentId = comment._id,
+      body = { text: "Updated comment" },
+    } = {}
+  ) {
+    const call = request(app)[method](
+      `/api/reviews/${reviewId}/comments/${commentId}`
+    );
+
+    if (userId) {
+      call.set("x-test-user", userId.toString());
+    }
+
+    return method === "patch" ? call.send(body) : call;
+  }
+
+  it("lets the comment author edit and trims the saved text", async () => {
+    const response = await changeComment("patch", {
+      body: { text: "  Edited comment  " },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.comment).toMatchObject({
+      _id: comment._id.toString(),
+      reviewId: comment.reviewId.toString(),
+      profileId: comment.profileId.toString(),
+      text: "Edited comment",
+    });
+
+    const saved = await ReviewComment.findById(comment._id).lean();
+    expect(saved.text).toBe("Edited comment");
+  });
+
+  it("lets the comment author delete only the selected comment", async () => {
+    const other = await ReviewComment.findOne({ reviewId: reviewIds[1] }).lean();
+
+    const response = await changeComment("delete");
+
+    expect(response.status).toBe(204);
+    expect(response.text).toBe("");
+    expect(await ReviewComment.findById(comment._id)).toBeNull();
+    expect(await ReviewComment.findById(other._id).lean()).toEqual(other);
+    expect(await Review.exists({ _id: reviewIds[0] })).not.toBeNull();
+  });
+
+  it.each(["patch", "delete"])(
+    "%s rejects the review owner when they did not write the comment",
+    async (method) => {
+      const response = await changeComment(method, {
+        userId: profiles[0].userId,
+      });
+
+      expect(response.status).toBe(403);
+      expect(await ReviewComment.findById(comment._id).lean()).toEqual(comment);
+    }
+  );
+
+  it.each(["patch", "delete"])("%s requires authentication", async (method) => {
+    expect((await changeComment(method, { userId: null })).status).toBe(401);
+  });
+
+  it.each(["patch", "delete"])(
+    "%s rejects a comment accessed through a different review",
+    async (method) => {
+      const response = await changeComment(method, { reviewId: reviewIds[1] });
+
+      expect(response.status).toBe(404);
+      expect(response.body.error).toBe("Comment not found");
+      expect(await ReviewComment.findById(comment._id).lean()).toEqual(comment);
+    }
+  );
+
+  it.each(["patch", "delete"])("%s rejects malformed IDs", async (method) => {
+    expect((await changeComment(method, { reviewId: "invalid" })).status).toBe(400);
+    expect((await changeComment(method, { commentId: "invalid" })).status).toBe(400);
+  });
+
+  it.each([
+    { text: "  " },
+    { text: "a".repeat(2001) },
+    { text: "Updated", profileId: "000000000000000000000001" },
+    { text: "Updated", reviewId: "000000000000000000000001" },
+  ])("rejects invalid edit %j without changing the comment", async (body) => {
+    expect((await changeComment("patch", { body })).status).toBe(400);
+    expect(await ReviewComment.findById(comment._id).lean()).toEqual(comment);
+  });
+});
