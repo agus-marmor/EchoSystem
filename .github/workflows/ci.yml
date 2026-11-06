@@ -113,6 +113,9 @@ jobs:
       - name: Build API development image
         run: docker build --pull -f api/Dockerfile.dev -t echosystem-api-ci ./api
 
+      - name: Lint OpenAPI specification
+        run: docker run --rm echosystem-api-ci npm run lint:openapi
+
       - name: Check API entry point syntax
         run: docker run --rm echosystem-api-ci node --check server.js
 

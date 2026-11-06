@@ -11,7 +11,8 @@
     "test:music": "vitest run tests/unit/music.test.js",
     "test:music:route": "vitest run tests/integration/music.route.test.js",
     "test:reviews:route": "vitest run tests/integration/reviews.route.test.js",
-    "db:setup": "node scripts/db-setup.js"
+    "db:setup": "node scripts/db-setup.js",
+    "lint:openapi": "redocly lint openapi.yaml"
   },
   "keywords": [],
   "author": "",
@@ -28,8 +29,10 @@
     "resend": "^6.34.1"
   },
   "devDependencies": {
+    "@redocly/cli": "^2.76.0",
     "nodemon": "^3.1.14",
     "supertest": "^7.3.1",
+    "swagger-ui-express": "^5.0.1",
     "vitest": "^5.0.5"
   }
 }

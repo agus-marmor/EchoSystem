@@ -1,0 +1,8 @@
+extends:
+  - recommended
+
+rules:
+  # Swagger UI targets the local API for interactive testing.
+  no-server-example.com: off
+  # Add license metadata once we choose a license
+  info-license: off

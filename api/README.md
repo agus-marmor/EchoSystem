@@ -115,6 +115,17 @@ fetch("http://localhost:5000/api/profile/me", {
 
 Mobile authentication integration still requires separate verification.
 
+## API reference
+
+With the local API running, open [Swagger UI](http://localhost:5000/docs/)
+to browse and try music search, reviews, likes, and comments.
+
+The [OpenAPI spec](./openapi.yaml) is the reference for those endpoints.
+For operations that require a session, sign in through the local frontend
+in the same browser and use `localhost` for both the frontend and the docs.
+
+Run `npm run lint:openapi` from `api/` to validate spec changes.
+
 ## API endpoints
 
 ### Better Auth endpoints
