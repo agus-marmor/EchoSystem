@@ -9,7 +9,9 @@ import { requireSession } from "../middleware/require-session.js";
 import { deezerService, DeezerError } from "../services/deezer.js";
 import ReviewLike from "../models/review-like.js";
 import ReviewComment from "../models/review-comment.js";
-
+import { updateReviewLike } from "../services/review-likes.js";
+import { fromNodeHeaders } from "better-auth/node";
+import { auth } from "../auth.js";
 const router = Router();
 
 
@@ -571,6 +573,108 @@ router.delete("/:reviewId", requireSession, async (req, res, next) => {
     if (session) {
       await session.endSession();
     }
+  }
+});
+
+async function setReviewLike(req, res, next, liked) {
+  try {
+    const { reviewId } = req.params;
+
+    if (!/^[a-fA-F0-9]{24}$/.test(reviewId)) {
+      return res.status(400).json({ error: "Invalid review ID" });
+    }
+
+    const { body } = req;
+
+    if (
+      body !== undefined &&
+      (
+        !body ||
+        typeof body !== "object" ||
+        Array.isArray(body) ||
+        Object.keys(body).length > 0
+      )
+    ) {
+      return res.status(400).json({
+        error: "This endpoint does not accept request fields",
+      });
+    }
+
+    const profile = await Profile.findOne({
+      userId: req.authSession.user.id,
+    })
+      .select("_id")
+      .lean();
+
+    if (!profile) {
+      return res.status(404).json({ error: "Profile not found" });
+    }
+
+    const result = await updateReviewLike({
+      reviewId: new mongoose.Types.ObjectId(reviewId),
+      profileId: profile._id,
+      liked,
+    });
+
+    if (result === null) {
+      return res.status(404).json({ error: "Review not found" });
+    }
+
+    return res.status(200).json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+// PUT /api/reviews/:reviewId/like
+router.put("/:reviewId/like", requireSession, (req, res, next) =>
+  setReviewLike(req, res, next, true)
+);
+// DELETE /api/reviews/:reviewId/like
+router.delete("/:reviewId/like", requireSession, (req, res, next) =>
+  setReviewLike(req, res, next, false)
+);
+// GET /api/reviews/:reviewId/likes
+router.get("/:reviewId/likes", async (req, res, next) => {
+  try {
+    const { reviewId } = req.params;
+
+    if (!/^[a-fA-F0-9]{24}$/.test(reviewId)) {
+      return res.status(400).json({ error: "Invalid review ID" });
+    }
+
+    const review = await Review.exists({ _id: reviewId });
+
+    if (!review) {
+      return res.status(404).json({ error: "Review not found" });
+    }
+
+    const session = await auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+    });
+
+    const profile = session
+      ? await Profile.findOne({ userId: session.user.id }).select("_id").lean()
+      : null;
+
+    const [summary] = await ReviewLike.aggregate([
+      { $match: { reviewId: review._id } },
+      {
+        $group: {
+          _id: null,
+          count: { $sum: 1 },
+          likedByMe: {
+            $max: { $eq: ["$profileId", profile?._id ?? null] },
+          },
+        },
+      },
+    ]);
+
+    return res.status(200).json({
+      count: summary?.count ?? 0,
+      likedByMe: summary?.likedByMe ?? false,
+    });
+  } catch (error) {
+    next(error);
   }
 });
 

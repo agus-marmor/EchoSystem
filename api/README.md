@@ -149,7 +149,9 @@ Do not log or commit returned session tokens.
 | GET | `/api/reviews/:reviewId` | Retrieve a review with public author information |
 | PATCH | `/api/reviews/:reviewId` | Update an owned review |
 | DELETE | `/api/reviews/:reviewId` | Delete an owned review and its likes and comments |
-
+| GET | `/api/reviews/:reviewId/likes` | Read the like count and the caller’s like status |
+| PUT | `/api/reviews/:reviewId/like` | Like a review as the authenticated profile |
+| DELETE | `/api/reviews/:reviewId/like` | Remove the authenticated profile’s like |
 
 ### Music search (Deezer)
 
@@ -350,6 +352,14 @@ Success returns HTTP 204 with no response body.
 - HTTP 500: unexpected server failure.
 
 Reading a review with a missing author still returns HTTP 200.
+
+### Review likes
+
+All three endpoints return HTTP 200 with the same response shape:
+
+```json
+{ "count": 3, "likedByMe": true }
+```
 
 
 ### Profile updates
