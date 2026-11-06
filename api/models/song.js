@@ -1,0 +1,131 @@
+import mongoose from "mongoose";
+
+const providerId = () => ({
+  type: String,
+  required: true,
+  trim: true,
+  match: /^[0-9]+$/,
+});
+
+const webUrl = (required = false) => ({
+  type: String,
+  required,
+  maxlength: 2048,
+  validate: {
+    validator(value) {
+      if (value === undefined) return true;
+
+      try {
+        const url = new URL(value);
+
+        return (
+          ["http:", "https:"].includes(url.protocol) &&
+          !url.username &&
+          !url.password
+        );
+      } catch {
+        return false;
+      }
+    },
+    message: "Provide a valid HTTP or HTTPS URL without credentials.",
+  },
+});
+
+const artistSchema = new mongoose.Schema(
+  {
+    providerArtistId: providerId(),
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 500,
+    },
+  },
+  { _id: false }
+);
+
+const releaseSchema = new mongoose.Schema(
+  {
+    providerReleaseId: providerId(),
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 500,
+    },
+    coverUrl: webUrl(),
+  },
+  { _id: false }
+);
+
+const songSchema = new mongoose.Schema(
+  {
+    provider: {
+      type: String,
+      enum: ["deezer"],
+      required: true,
+      immutable: true,
+    },
+    providerTrackId: {
+      ...providerId(),
+      immutable: true,
+    },
+    isrc: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      match: /^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/,
+    },
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 500,
+    },
+    version: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+    artist: {
+      type: artistSchema,
+      required: true,
+    },
+    release: {
+      type: releaseSchema,
+      required: true,
+    },
+    durationSeconds: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Duration must be a non-negative integer in seconds.",
+      },
+    },
+    explicit: {
+      type: Boolean,
+      required: true,
+    },
+    externalUrl: webUrl(true),
+    metadataFetchedAt: {
+      type: Date,
+      required: true,
+    },
+  },
+  {
+    collection: "songs",
+    timestamps: true,
+    autoCreate: false,
+    autoIndex: false,
+  }
+);
+
+songSchema.index(
+  { provider: 1, providerTrackId: 1 },
+  { unique: true, name: "unique_provider_track" }
+);
+
+export default mongoose.model("Song", songSchema);

@@ -1,26 +1,55 @@
+
 @import "tailwindcss";
+@import "@heroui/styles";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --void: #0D0B12;
+  --base: #181420;
+  --surface: #272134;
+  --lavender: #8274B5;
+  --violet: #B69AFF;
+  --muted: #372B50;
+  --text: #F0EBF8;
+  --secondary: #A39AAC;
+  --lime: #D8FF73;
+  --pink: #FF719E;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--void);
+  color: var(--text);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+.auth-input {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  border-radius: 12px;
+  outline: none;
+  color: var(--text);
+}
+
+.auth-input:focus {
+  border-color: var(--violet);
+}
+
+.auth-button {
+  width: 100%;
+  padding: 12px;
+  background: var(--lavender);
+  color: var(--void);
+  border-radius: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-button:hover {
+  background: var(--violet);
+}
+
+.auth-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

@@ -54,4 +54,14 @@ const profileSchema = new mongoose.Schema(
   }
 );
 
+profileSchema.index(
+  { username: 1 },
+  { unique: true, name: "unique_username" }
+);
+
+profileSchema.index(
+  { userId: 1 },
+  { unique: true, name: "unique_user_profile" }
+);
+
 export default mongoose.model("Profile", profileSchema);
