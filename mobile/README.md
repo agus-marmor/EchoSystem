@@ -3,7 +3,7 @@
 Expo and React Native application located in mobile/app.
 
 ## Requirements
-
+c
 - Docker running
 - Expo Go installed on your phone
 - An Expo account
