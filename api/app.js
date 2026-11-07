@@ -5,6 +5,8 @@ import { toNodeHandler } from "better-auth/node";
 import { auth } from "./auth.js";
 import meRouter from "./routes/me.js";
 import profileRouter from "./routes/profile.js";
+import musicRouter from "./routes/music.js";
+import reviewsRouter from "./routes/reviews.js";
 
 const app = express();
 
@@ -20,6 +22,8 @@ app.all("/api/auth/*splat", toNodeHandler(auth));
 app.use(express.json());
 app.use("/api/me", meRouter);
 app.use("/api/profile", profileRouter);
+app.use("/api/music", musicRouter);
+app.use("/api/reviews", reviewsRouter);
 
 app.get("/health", (req, res) => {
   const connected = mongoose.connection.readyState === 1;

@@ -22,6 +22,173 @@ router.get("/me", async (req, res, next) => { // GET /api/profile/me (Get the cu
   }
 });
 
+router.patch("/me", async (req, res, next) => { // PATCH /api/profile/me (Update the current user's profile)
+  try {
+    if (!req.authSession.user.emailVerified) {
+      return res.status(403).json({
+        error: "Verify your email before updating your profile",
+      });
+    }
+
+    const body = req.body;
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return res.status(400).json({ error: "Invalid profile updated" });
+    }
+
+    const allowedFields = [
+      "username",
+      "displayName",
+      "bio",
+      "avatarUrl",
+      "favoriteGenres",
+    ];
+    const fields = Object.keys(body);
+
+    if (
+      fields.length === 0 ||
+      fields.some((field) => !allowedFields.includes(field))
+    ) {
+      return res.status(400).json({
+        error: "Only username, displayName, bio, avatarUrl, and favoriteGenres can be updated",
+      });
+    }
+
+    const updates = {};
+
+    if (Object.hasOwn(body, "username")) {
+      if (typeof body.username !== "string") {
+        return res.status(400).json({
+          error: "username must be a string",
+        });
+      }
+
+      updates.username = body.username.trim().toLowerCase();
+
+      if (!/^[a-z0-9_]{3,30}$/.test(updates.username)) {
+        return res.status(400).json({
+          error: "Username must contain 3-30 lowercase letters, numbers, or underscores",
+        });
+      }
+    }
+
+    if (Object.hasOwn(body, "displayName")) {
+      if (typeof body.displayName !== "string") {
+        return res.status(400).json({
+          error: "displayName must be a string",
+        });
+      }
+
+      updates.displayName = body.displayName.trim();
+
+      if (
+        updates.displayName.length < 1 ||
+        updates.displayName.length > 80
+      ) {
+        return res.status(400).json({
+          error: "Display name must contain 1-80 characters",
+        });
+      }
+    }
+
+    if (Object.hasOwn(body, "bio")) {
+      if (typeof body.bio !== "string" || body.bio.length > 500) {
+        return res.status(400).json({
+          error: "bio must be a string of at most 500 characters",
+        });
+      }
+
+      updates.bio = body.bio.trim();
+    }
+
+    if (Object.hasOwn(body, "avatarUrl")) {
+      if (typeof body.avatarUrl !== "string") {
+        return res.status(400).json({
+          error: "avatarUrl must be a string",
+        });
+      }
+
+      const avatarUrl = body.avatarUrl.trim();
+
+      if (avatarUrl.length > 2048) {
+        return res.status(400).json({
+          error: "avatarUrl must contain at most 2048 characters",
+        });
+      }
+
+      if (avatarUrl !== "") {
+        let parsed;
+
+        try {
+          parsed = new URL(avatarUrl);
+        } catch {
+          return res.status(400).json({
+            error: "avatarUrl must be a valid HTTP or HTTPS URL",
+          });
+        }
+
+        if (
+          !["http:", "https:"].includes(parsed.protocol) ||
+          parsed.username ||
+          parsed.password
+        ) {
+          return res.status(400).json({
+            error: "avatarUrl must be an HTTP or HTTPS URL without credentials",
+          });
+        }
+      }
+
+      updates.avatarUrl = avatarUrl;
+    }
+
+    if (Object.hasOwn(body, "favoriteGenres")) {
+      if (
+        !Array.isArray(body.favoriteGenres) ||
+        body.favoriteGenres.length > 10 ||
+        body.favoriteGenres.some((genre) => typeof genre !== "string")
+      ) {
+        return res.status(400).json({
+          error: "favoriteGenres must contain at most 10 strings",
+        });
+      }
+
+      const genres = body.favoriteGenres.map((genre) => genre.trim());
+
+      if (
+        genres.some((genre) => genre.length < 1 || genre.length > 50) ||
+        new Set(genres.map((genre) => genre.toLowerCase())).size !== genres.length
+      ) {
+        return res.status(400).json({
+          error: "Provide distinct genres, each containing 1-50 characters",
+        });
+      }
+
+      updates.favoriteGenres = genres;
+    }
+
+    const profile = await Profile.findOneAndUpdate(
+      {
+        userId: new mongoose.Types.ObjectId(req.authSession.user.id),
+      },
+      { $set: updates },
+      { returnDocument: "after", runValidators: true }
+    ).lean();
+
+    if (!profile) {
+      return res.status(404).json({ error: "Profile not found" });
+    }
+
+    return res.json({ profile });
+
+
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ error: "Username is already taken" });
+    }
+    next(error);
+  }
+});
+
 router.post("/", async (req, res, next) => { // POST /api/profile (Create a new profile for the current user)
   try {
     const { username, displayName } = req.body ?? {};

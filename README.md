@@ -38,6 +38,23 @@ This starts:
 - MongoDB with persistent local storage
 - Mailpit development email inbox: http://localhost:8025
 
+### In case of this error:
+
+"additional privileges requested: pass "--allow=fs.read=mobile\\app\\Dockerfile.dev" to grant requested privileges" 
+
+Run these commands:
+```powershell
+docker build -t echosystem-mobile -f ./mobile/app/Dockerfile.dev ./mobile/app
+docker compose up -d --no-build mobile
+docker compose watch --no-up mobile
+```
+
+Then, in another terminal run these comands: 
+- cd to the root folder. Example: (cd C:\Users\deran\Echosystem)
+```powershell
+docker compose logs --follow --tail 80 mobile
+```
+
 ### Open the development environment
 
 1. Open the repository folder in VS Code.
@@ -68,6 +85,36 @@ The browser should update automatically.
 
 MongoDB is available to the API at `mongo:27017` inside Docker.
 Each teammate has their own local database.
+
+
+### MongoDB replica set
+
+Local development uses a single-node MongoDB replica set (`rs0`)
+to support multi-document transactions.
+
+The `mongo-init` Docker Compose service automatically initializes
+the replica set on first startup. Existing replica sets are
+detected and initialization is skipped.
+
+Developers do not need to run `rs.initiate()` manually.
+
+To verify the replica set:
+
+```bash
+docker compose exec mongo mongosh --eval "rs.status()"
+```
+
+The MongoDB member should report `stateStr: "PRIMARY"`.
+
+Replica set configuration is stored in the persistent MongoDB
+volume and survives normal container restarts.
+
+Do not use `docker compose down -v` unless you intend to remove
+local database data.
+
+Production MongoDB must also support transactions, using a
+replica set or a compatible managed MongoDB deployment.
+
 
 ### Frontend checks
 
