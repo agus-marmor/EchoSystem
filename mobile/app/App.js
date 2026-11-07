@@ -14,8 +14,11 @@ import {
 } from "react-native-safe-area-context";
 import { Avatar, HeroUINativeProvider } from "heroui-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { Ionicons } from "@expo/vector-icons";
 import "./global.css";
-import {Ionicons} from '@expo/vector-icons';
+import ProfileScreen from "./ProfileScreen";
+import FriendsScreen from "./FriendsScreen";
+import LoginScreen from "./LoginScreen";
 
 const COVER = require("./assets/roloepana.jpg");
 
@@ -40,7 +43,7 @@ const recommendations = [
   "Worst Rated Song!",
 ];
 
-  function HeaderButton({ label, symbol, icon, color, active = false, onPress }) {
+function HeaderButton({ label, symbol, icon, color, active = false, onPress }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -63,16 +66,26 @@ const recommendations = [
   );
 }
 
-function Header() {
+function Header({ screen, onNavigate }) {
   return (
     <View style={styles.header}>
-
-      {/* Home button with icon */}
-      <HeaderButton label="Home" icon="home" active />
-      {/* Friends button with icon */}
-      <HeaderButton label="Friends" icon="people" active />
-      {/*Favorites button with icon */}
-     <HeaderButton label="Favorites" icon="star" color="#ffe000" active />
+      <HeaderButton
+        label="Home"
+        icon="home"
+        color="#d6d6d6"
+        active={screen === "home"}
+        onPress={() => onNavigate("home")}
+      />
+      {/* Friends */}
+      <HeaderButton
+        label="Friends"
+        icon="people"
+        color="#d6d6d6"
+        active={screen === "friends"}
+        onPress={() => onNavigate("friends")}
+      />
+      {/* Favorites */}
+      <HeaderButton label="Favorites" icon="star" color="#ffe000" active />
 
       <Pressable
         accessibilityRole="button"
@@ -81,25 +94,23 @@ function Header() {
       >
         <View style={styles.searchCircle} />
       </Pressable>
-       
-        {/*Profile picture*/}
+      {/* Profile */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Profile"
         style={styles.profileButton}
+        onPress={() => onNavigate("profile")}
       >
-         <Image
-                    source={{
-                      uri: "https://charts-static.billboard.com/img/2003/03/kanye-west-0wf-344x344.jpg",
-                    }}
-                    style={{ width: 40, height: 40, borderRadius: 40 }}
-                    onLoad={() => console.log("IMAGE LOADED")}
-                    onError={(event) =>
-                      console.log("IMAGE ERROR:", event.nativeEvent.error)
-                    }
-                  />
+        <Avatar size="sm" alt="Profile picture">
+          <Avatar.Image
+            alt="Small Avatar"
+            source={{
+              uri: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/blue.jpg",
+            }}
+          />
+          <Avatar.Fallback>AM</Avatar.Fallback>
+        </Avatar>
       </Pressable>
-
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Menu"
@@ -181,29 +192,40 @@ function ReviewCard({ review }) {
 }
 
 export default function App() {
+  const [screen, setScreen] = React.useState("home");
+
   return (
     <GestureHandlerRootView style={styles.root}>
       <HeroUINativeProvider>
         <SafeAreaProvider>
           <SafeAreaView style={styles.safeArea}>
             <StatusBar style="light" />
-            <Header />
 
-            <ScrollView contentContainerStyle={styles.scrollContent}>
-              <View style={styles.feed}>
-                <View style={styles.recommendations}>
-                  {recommendations.map((title) => (
-                    <RecommendationButton key={title} title={title} />
-                  ))}
-                </View>
+            {screen !== "login" && (
+              <Header screen={screen} onNavigate={setScreen} />
+            )}
 
-                <View style={styles.reviewList}>
-                  {reviews.map((review) => (
-                    <ReviewCard key={review.id} review={review} />
-                  ))}
+            {screen === "login" && <LoginScreen />}
+            {screen === "profile" && <ProfileScreen />}
+            {screen === "friends" && <FriendsScreen />}
+
+            {screen === "home" && (
+              <ScrollView contentContainerStyle={styles.scrollContent}>
+                <View style={styles.feed}>
+                  <View style={styles.recommendations}>
+                    {recommendations.map((title) => (
+                      <RecommendationButton key={title} title={title} />
+                    ))}
+                  </View>
+
+                  <View style={styles.reviewList}>
+                    {reviews.map((review) => (
+                      <ReviewCard key={review.id} review={review} />
+                    ))}
+                  </View>
                 </View>
-              </View>
-            </ScrollView>
+              </ScrollView>
+            )}
           </SafeAreaView>
         </SafeAreaProvider>
       </HeroUINativeProvider>
@@ -260,6 +282,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  profileImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 40,
+  },
   menuButton: {
     width: 17,
     height: 38,
@@ -278,7 +305,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
   },
-  // Feed Styles
   feed: {
     width: "100%",
     maxWidth: 760,
