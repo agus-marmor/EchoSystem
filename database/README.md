@@ -13,8 +13,8 @@ Unique indexes:
 - `username`: one profile per username
 - `userId`: one profile per authentication user
 
-Authentication is not implemented yet. Demo `userId` values are
-placeholder ObjectIds.
+Authentication is managed by Better Auth. Real profiles reference
+authentication user IDs; demo userId values are placeholder ObjectIds.
 
 ### friendships
 Stores friend requests and accepted or rejected relationships.
@@ -26,17 +26,106 @@ Stores friend requests and accepted or rejected relationships.
 
 MongoDB does not automatically enforce that referenced profiles exist.
 
-## Apply schemas
+## Songs
 
-With MongoDB running, execute from the repository root in a host terminal:
+The songs collection stores provider metadata for tracks referenced
+by reviews. Search results alone do not create permanent song records.
+
+The Mongoose model is api/models/song.js. MongoDB validation is defined
+in api/database/validators.js and applied through npm run db:setup.
+
+Songs include provider IDs, title, optional ISRC and version, artist,
+release, duration, explicit flag, external URL, and metadata timestamps.
+The release object represents an album, EP, or single.
+
+Provider IDs are strings. A unique compound index on provider and
+providerTrackId prevents duplicate provider entries.
+
+Song persistence during review creation is tracked separately in #20
+and is not implemented by the schema alone.
+
+## Reviews, comments, and likes
+
+The reviews collection stores one editable main review per active profile/song.
+Account cleanup keeps the review and clears its profile ID. The partial unique
+index excludes those anonymous reviews, and other users' likes and comments
+remain attached.
+Ratings range from 1 to 5 in increments of 0.25. Review text is required
+and limited to 5,000 characters.
+
+Reviews may include up to 10 lyric annotations. Each annotation contains
+a required excerpt of up to 300 characters and commentary of up to
+1,000 characters.
+
+reviewComments stores flat comments on reviews, with required text of
+up to 2,000 characters and creation/update timestamps.
+
+reviewLikes stores one like per profile/review, enforced by a unique
+compound index, and records its creation date.
+
+All references use internal MongoDB ObjectIds. Database setup applies
+validators and indexes for all three collections.
+
+API endpoints, ownership and reference-existence checks, and cleanup
+when deleting reviews are separate implementation work.
+
+## Authentication indexes
+
+Better Auth manages the user, session, account, and verification
+documents. Database setup adds explicit indexes without modifying
+their fields or adding application-owned validators.
+
+- user.email: unique
+- session.token: unique
+- session.userId: lookup
+- account.userId: lookup
+- account.providerId + account.accountId: non-unique lookup
+- verification.identifier: lookup
+
+No TTL indexes are added.
+
+Before applying unique indexes to an existing database, check for
+duplicates and missing or incorrectly typed fields. Review these
+indexes when upgrading Better Auth.
+
+## Database setup
+
+Local Docker Compose runs db-setup after MongoDB becomes healthy.
+The API starts only after setup completes successfully.
+
+Setup creates collections, applies MongoDB validators, and creates
+indexes for the registered models. It can be rerun without deleting data.
+
+To run setup manually:
 
 ```powershell
-docker compose exec mongo mongosh --quiet --file /database/schemas/profiles.js
-docker compose exec mongo mongosh --quiet --file /database/schemas/friendships.js
+docker compose run --rm db-setup
 ```
 
-These scripts create collections or update their validators and ensure
-the indexes exist. Existing documents are not automatically repaired.
+Definitions are maintained in:
+
+- api/models/: Mongoose models and indexes
+- api/database/validators.js: MongoDB validators
+- api/scripts/db-setup.js: setup command
+
+Production setup runs explicitly during deployment using an account
+with the required permissions. The API runtime account remains readWrite.
+
+Demo seeding is separate and is never run automatically.
+
+## Collection and index setup
+
+With the local API container running, execute from the repository root:
+
+```bash
+docker compose exec api npm run db:setup
+```
+
+The command creates missing model collections and declared indexes.
+It can be rerun and does not remove existing indexes or modify validators.
+
+MongoDB validators still require the scripts in database/schemas.
+Demo seeding remains a separate operation.
 
 ## Load development sample data
 
@@ -74,8 +163,9 @@ Type `exit` to leave the shell.
 
 ## Persistence
 
-Schema and seed files are version-controlled; database contents are not.
-You all must apply the schemas and run the seed yourselves.
+Database definitions and seed scripts are version-controlled;
+database contents are not. Local setup runs automatically through Compose.
+Each developer loads optional demo data separately.
 
-Container recreation preserves data in the named volume.
-Running `docker compose down -v` deletes local data and dependency volumes.
+Container recreation preserves data in named volumes.
+Running docker compose down -v deletes local data and dependency volumes.

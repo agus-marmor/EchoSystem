@@ -3,7 +3,7 @@ const now = new Date();
 
 
 // Fixed IDs make this script repeatable.
-// userIds are placeholders until authentication is implemented.
+// These demo profiles use placeholder user IDs and do not create sign-in accounts.
 const profiles = [
     {
         _id: ObjectId("000000000000000000000101"),

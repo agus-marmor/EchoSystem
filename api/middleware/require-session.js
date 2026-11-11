@@ -11,6 +11,7 @@ export async function requireSession(req, res, next) {
       return res.status(401).json({ error: "Unauthorized" });
     }
 
+    // Downstream handlers use this authenticated user ID to resolve the application profile.
     req.authSession = session;
     next();
   } catch (error) {

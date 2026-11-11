@@ -89,23 +89,42 @@ Google sign-in uses the same local authentication system as email/password.
 Account linking is a separate operation; clients should not merge users
 based solely on matching email addresses.
 
-### Sessions and profile setup
+### Sessions and profiles
 
-Protected endpoints verify the session on the backend.
+Profiles are created automatically when users register through
+email/password or first sign in with Google.
 
-After authentication, users create a profile by choosing a unique username
-and display name. The backend derives the authentication user ID from the
-session, rather than trusting an ID submitted by the client.
+The initial username is derived from the email prefix, normalized to
+lowercase letters, numbers, and underscores. Invalid short prefixes
+use a fallback, and collisions receive a random suffix.
 
-Browser requests to the API must include cookies, for example:
+Existing profiles and user edits are preserved on subsequent logins.
+If a profile is missing, the backend attempts to create it before
+issuing a new session.
+
+Users can edit their profile through PATCH /api/profile/me.
+Ownership is derived from the authenticated session.
+
+Browser requests must include cookies:
 
 ```js
-fetch("http://localhost:5000/api/me", {
+fetch("http://localhost:5000/api/profile/me", {
   credentials: "include",
 });
 ```
 
-Mobile authentication integration has not yet been verified.
+Mobile authentication integration still requires separate verification.
+
+## API reference
+
+With the local API running, open [Swagger UI](http://localhost:5000/docs/)
+to browse and try music search, reviews, likes, and comments.
+
+The [OpenAPI spec](./openapi.yaml) is the reference for those endpoints.
+For operations that require a session, sign in through the local frontend
+in the same browser and use `localhost` for both the frontend and the docs.
+
+Run `npm run lint:openapi` from `api/` to validate spec changes.
 
 ## API endpoints
 
@@ -132,37 +151,325 @@ Do not log or commit returned session tokens.
 |---|---|---|
 | GET | `/health` | Check API and database connectivity |
 | GET | `/api/me` | Read authenticated user information |
+| POST | `/api/me/account-deletion/request` | Email an account deletion confirmation |
+| POST | `/api/me/account-deletion/confirm` | Confirm deletion and revoke sessions |
 | GET | `/api/profile/me` | Read the authenticated user's profile |
-| POST | `/api/profile` | Create the authenticated user's profile |
+| POST | `/api/profile` | Legacy profile creation; deprecated for new clients |
+| PATCH | `/api/profile/me` | Update the authenticated user's profile |
+| GET	| `/api/music/search` |	Search Deezer tracks with pagination
+| POST | `/api/reviews` | Create a review for a Deezer track (authentication required) |
+| GET | `/api/reviews` | List reviews by song or profile |
+| GET | `/api/reviews/:reviewId` | Retrieve a review with public author information |
+| PATCH | `/api/reviews/:reviewId` | Update an owned review |
+| DELETE | `/api/reviews/:reviewId` | Delete an owned review and its likes and comments |
+| GET | `/api/reviews/:reviewId/likes` | Read the like count and the caller’s like status |
+| PUT | `/api/reviews/:reviewId/like` | Like a review as the authenticated profile |
+| DELETE | `/api/reviews/:reviewId/like` | Remove the authenticated profile’s like |
+| GET | `/api/reviews/:reviewId/comments` | List comments on a review |
+| POST | `/api/reviews/:reviewId/comments` | Create a comment as the authenticated profile |
+| PATCH | `/api/reviews/:reviewId/comments/:commentId` | Edit your comment |
+| DELETE | `/api/reviews/:reviewId/comments/:commentId` | Delete your comment |
 
-Profile creation accepts:
+### Account deletion
+
+Both endpoints require a verified email and a session created less than 15
+minutes ago. The same flow applies to email/password and Google accounts.
+
+The request endpoint sends a link to `/confirm-account-deletion#token=…` on
+the web origin. The frontend should read and clear the fragment, then submit
+`{ "token": "...", "confirm": true }` only after the user confirms. The
+confirmation endpoint returns `204` after cleanup commits and expires the
+session cookie. The frontend should clear its cached session at that point.
+Reviews remain visible with `author: null` and can be labeled `[deleted-profile]`.
+
+Tokens expire after 15 minutes. Users can request another email after one
+minute. A transaction rollback leaves the existing token usable until expiry.
+
+Set `ENABLE_ACCOUNT_DELETION=true` only after applying `npm run db:setup` to the
+target database and deploying the confirmation page. The setup step replaces
+the old review uniqueness index so multiple anonymous reviews can coexist.
+
+### Music search (Deezer)
+
+`GET /api/music/search` searches Deezer tracks and returns normalized results.
+The route validates query parameters before calling the Deezer service.
+
+**Query parameters:**
+
+| Parameter | Required | Default | Rules |
+|---|---|---|---|
+| `q` | Yes | — | Nonblank search text, up to 100 characters after trimming; repeated whitespace is normalized |
+| `page` | No | `1` | Positive integer from 1 to 1000 |
+| `limit` | No | `10` | Positive integer from 1 to 25 |
+
+**Example request:**
+
+```http
+GET /api/music/search?q=Bad%20Bunny&page=2&limit=10
+```
+
+**Example response shape:**
+
+```json
+{
+  "provider": "deezer",
+  "query": "Bad Bunny",
+  "page": 2,
+  "pageSize": 10,
+  "total": 21,
+  "hasMore": true,
+  "tracks": [
+    {
+      "provider": "deezer",
+      "trackId": "12345",
+      "title": "Example",
+      "artist": "Artist",
+      "album": "Album",
+      "artworkUrl": "https://example.com/a.jpg",
+      "durationMs": 210000,
+      "explicit": true
+    }
+  ]
+}
+```
+
+**Returned track fields:** `provider`, `trackId` (string), `title`,
+`artist` (name), `album` (title), `artworkUrl`, `durationMs`, and `explicit`.
+The endpoint returns an empty `tracks` array when no matches are found.
+
+**Service behavior:**
+
+- Uses Deezer's `index` offset to implement page-based pagination.
+- Caches successful results in memory for **5 minutes**, with up to **200 entries** per service instance.
+- Deduplicates identical concurrent searches, sharing one upstream request.
+- Rate-limits outbound Deezer calls to **50 requests per 5-second window per backend process**; excess calls wait for capacity.
+- Applies a **4-second request timeout** and normalizes upstream failures.
+- Does not permanently store Deezer tracks in MongoDB.
+
+**Error responses:**
+
+| HTTP status | Error code | When |
+|---|---|---|
+| `400` | `INVALID_SEARCH` | Invalid search text, page, or limit |
+| `502` | `DEEZER_UNAVAILABLE` | Could not contact Deezer |
+| `502` | `DEEZER_UPSTREAM_ERROR` | Deezer returned an upstream error |
+| `502` | `DEEZER_BAD_RESPONSE` | Invalid Deezer response |
+| `503` | `DEEZER_RATE_LIMITED` | Deezer reports a quota/rate-limit error; includes `Retry-After: 5` |
+| `504` | `DEEZER_TIMEOUT` | Deezer request timed out |
+| `500` | `INTERNAL_ERROR` | Unexpected server error |
+
+
+### Create a song review
+
+`POST /api/reviews` allows authenticated users to submit a review
+for a Deezer track.
+
+The endpoint validates the request, associates the review with the
+authenticated user's profile, and verifies song metadata through
+Deezer when the song is not already stored in MongoDB.
+
+**Example request:**
+
+```json
+{
+  "provider": "deezer",
+  "trackId": "123456789",
+  "rating": 4.5,
+  "text": "Great song!",
+  "annotations": [
+    {
+      "excerpt": "Example lyrics",
+      "text": "My interpretation of these lyrics."
+    }
+  ]
+}
+```
+
+**Validation rules:**
+
+- `provider`: Currently only `deezer` is supported.
+- `trackId`: Positive numeric string.
+- `rating`: Between 1 and 5 in quarter-star increments.
+- `text`: Required, 1–5000 characters after trimming.
+- `annotations`: Optional array of up to 10 entries.
+- Each annotation requires an `excerpt` (1–300 characters)
+  and `text` (1–1000 characters).
+- Unexpected request fields are rejected.
+
+**Database behavior:**
+
+- Songs are uniquely identified by provider and providerTrackId.
+- Each user profile can review a particular song only once.
+- Existing songs are reused instead of creating duplicates.
+- Creating a new song and its first review uses a MongoDB
+  transaction so both operations succeed or both are rolled back.
+- If review creation fails for an existing song, the existing
+  song and its previous reviews remain unchanged.
+- Concurrent song creation is handled using a unique database
+  index and bounded retry logic.
+
+**Response codes:**
+
+| Status | Meaning |
+|---|---|
+| 201 | Review created successfully |
+| 400 | Invalid request data |
+| 401 | Authentication required |
+| 404 | User profile not found |
+| 409 | User has already reviewed this song |
+| 502/503/504 | Deezer or upstream service failure |
+| 500 | Unexpected server error |
+
+The endpoint uses the authenticated session to determine review
+ownership. Clients cannot submit their own profileId or songId.
+
+### Read reviews
+
+Review retrieval and listings are public.
+
+GET /api/reviews/:reviewId returns:
+
+- `review`: review fields, timestamps, and an `author` object.
+- Author fields: `_id`, `username`, `displayName`, and optional `avatarUrl`.
+- `author` is null when the associated profile no longer exists.
+- Authentication records and profile userId are not included.
+
+GET /api/reviews requires exactly one filter:
+
+- `songId`: internal MongoDB song ID.
+- `profileId`: internal MongoDB profile ID.
+
+Optional pagination:
+
+- `page`: integer from 1–1000; default 1.
+- `limit`: integer from 1–25; default 10.
+
+Listings return `reviews`, `page`, `pageSize`, `total`, and `hasMore`.
+Results sort by createdAt descending, then _id descending.
+No matches return an empty array with HTTP 200.
+
+Examples:
+
+GET /api/reviews?songId=000000000000000000000101&page=1&limit=10
+GET /api/reviews?profileId=000000000000000000000102
+
+### Update a review
+
+PATCH /api/reviews/:reviewId requires authentication and ownership.
+
+Accepts a nonempty subset of:
+
+- `rating`: 1–5 in quarter-star increments.
+- `text`: 1–5000 characters after trimming.
+- `annotations`: up to 10 entries using the creation rules.
+
+Omitted fields remain unchanged. An empty annotations array clears
+annotations. Null annotations, unknown fields, and changes to IDs,
+ownership, song references, or timestamps are rejected.
+
+Success returns HTTP 200 with `{ "review": ... }`.
+
+### Delete a review
+
+DELETE /api/reviews/:reviewId requires authentication and ownership.
+
+Deletes the review, its likes, and its comments in one MongoDB transaction.
+The song, author profiles, and unrelated records remain unchanged.
+If any deletion fails, all transaction changes roll back.
+
+Success returns HTTP 204 with no response body.
+
+### Review management errors
+
+- HTTP 400: malformed IDs, invalid query parameters, or invalid updates.
+- HTTP 401: authentication required for writes.
+- HTTP 403: the authenticated user does not own the review.
+- HTTP 404: review not found, or the authenticated writer has no profile.
+- HTTP 500: unexpected server failure.
+
+Reading a review with a missing author still returns HTTP 200.
+
+### Review likes
+
+All three endpoints return HTTP 200 with the same response shape:
+
+```json
+{ "count": 3, "likedByMe": true }
+```
+### Review comments
+
+GET is public and returns `comments`, `page`, `pageSize`, `total`, and
+`hasMore`. Results sort by `createdAt` ascending, then `_id` ascending.
+`page` defaults to 1 and accepts 1–1000. `limit` defaults to 10 and accepts
+1–25. Author details are limited to `_id`, `username`, `displayName`, and
+optional `avatarUrl`. A missing profile is represented as `author: null`.
+
+POST and PATCH accept `{ "text": "My comment" }`. Text must contain
+1–2000 characters after trimming. POST returns HTTP 201 and PATCH
+returns HTTP 200, both with a `comment` object. DELETE returns HTTP 204.
+
+Writes require authentication. Only the comment author can edit or delete
+it. A comment must belong to the review in the URL. Invalid IDs, payloads,
+or pagination return 400. Unauthenticated writes return 401, edits and
+deletes by non-owners return 403, and missing resources return 404.
+
+Comment creation and review deletion coordinate through MongoDB
+transactions to prevent orphan comments.
+
+
+### Profile updates
+
+PATCH /api/profile/me accepts any nonempty subset of:
+
+| Field | Rules |
+|---|---|
+| username | 3–30 lowercase letters, numbers, or underscores; must be unique |
+| displayName | 1–80 characters after trimming |
+| bio | String up to 500 characters |
+| avatarUrl | HTTP/HTTPS URL without embedded credentials, up to 2048 characters |
+| favoriteGenres | Up to 10 genres, each 1–50 characters after trimming; case-insensitive duplicates rejected |
+
+Usernames are trimmed and lowercased. An empty string clears bio or
+avatarUrl; an empty array clears favoriteGenres.
+
+Example:
 
 ```json
 {
   "username": "music_fan",
-  "displayName": "Music Fan"
+  "displayName": "Music Fan",
+  "bio": "Discovering new albums.",
+  "favoriteGenres": ["Jazz", "Latin Rock"]
 }
 ```
 
-Usernames are trimmed and converted to lowercase. They must contain
-3–30 lowercase letters, numbers, or underscores. Display names are
-trimmed and must contain 1–80 characters.
+Profile updates require a verified email. Unknown fields and attempts
+to change internal IDs, ownership, or timestamps return HTTP 400.
+
+A taken username returns HTTP 409. Changing a username preserves the
+profile ID and existing friendship references.
+
+POST /api/profile remains available for compatibility.
+New clients should retrieve the automatically created profile and use
+PATCH for changes.
 
 | Status | Profile endpoint meaning |
 |---|---|
-| `200` | Profile retrieved |
-| `201` | Profile created |
-| `400` | Invalid input |
+| `200` | Profile retrieved or updated |
+| `201` | Profile created through the legacy POST endpoint |
+| `400` | Invalid input, unsupported fields, or attempted internal-field changes |
 | `401` | Authentication required |
-| `403` | Email verification required for creation |
-| `404` | Current user has no profile |
-| `409` | Username taken or user already has a profile |
+| `403` | Email verification required for creation or updates |
+| `404` | Profile not found |
+| `409` | Username taken, or profile already exists when using legacy POST |
 
-Apply the profile schema and indexes before using these endpoints.
-See the [database guide](../database/README.md) for schema and seed commands.
+Local Compose applies collection validators and indexes before the API starts.
+See the [database guide](../database/README.md) for setup and optional demo data.
 
 ## Testing
 
+API integration tests use Vitest as the test runner and Supertest
+to send requests directly to the Express application.
 With MongoDB and Mailpit running, execute in the Dev Container terminal:
 
 ```bash
@@ -170,25 +477,104 @@ cd /workspace/api
 npm test
 ```
 
+To rerun tests automatically while editing:
+
+```bash
+npm run test:watch
+```
+
 Tests load `test.env.example` and use the separate `echosystem_test`
 database. The setup refuses a different configured MongoDB URI.
 
 Automated coverage includes:
 
+- Automatic profile creation and email-prefix username allocation
+- Username collisions and concurrent profile creation
+- Profile updates, validation, optional-field clearing, and username conflicts
+- Rejection of ownership and internal-field changes
+- Preservation of profile edits across logins
+- Recovery of missing profiles during login
 - Database health and unauthenticated access rejection
-- Registration and email verification
-- Login and logout
-- Profile creation, retrieval, and duplicate prevention
-- Session identity overriding a submitted profile user ID
-- Password reset and rejection of the old password
-- Reset token reuse rejection
-- Session revocation after password reset
+- Registration, email verification, login, and logout
+- Password reset, token reuse rejection, and session revocation
+- Email delivery failure handling without sensitive logs
+- Friendship pair generation and self-request rejection
+- Deezer song mapping and pagination, empty results, cache hits and expiration, concurrent-request deduplication, rate limiting, quota/upstream errors, and timeout/network failures
+
+Tests are grouped by feature using Vitest `describe` blocks:
+
+- `health.test.js`: database health checks.
+- `auth.test.js`: verification, sessions, password reset, and profile recovery.
+- `profile.route.test.js`: profile retrieval, updates, validation, and ownership.
+- `helpers/auth.js`: shared registration, verification, login, and cleanup helpers.
+
+Each extracted test creates its own account and cleans up its records.
+
+
+
+**Deezer music service tests:** Run the focused Vitest suite from `api/`:
+
+```bash
+`npm run test:music`
+```
+
+Run the Express music route HTTP tests:
+
+```bash
+npm run test:music:route
+```
+
+The music search feature includes two types of automated tests:
+
+- **Service unit tests (`music.test.js`):** Verify track normalization, pagination, caching, request deduplication, rate limiting, timeouts, and upstream error handling.
+- **HTTP route tests (`music.route.test.js`):** Verify successful responses, query validation, pagination parameters, HTTP error status codes, and error handling.
+
+Both test suites use mocked Deezer responses and do not require a live Deezer connection. The Deezer service and Express route are tested separately.
+
+A live API request is recommended to verify the complete integration with Deezer.
 
 Mailpit lets tests inspect generated emails without sending real messages.
 Tests clean up their user, profile, account, and session records.
 
 These tests also run in GitHub Actions. Google login and production email
 delivery require separate manual verification.
+
+
+### Review endpoint tests
+
+The review endpoint uses Vitest, Supertest, and a dedicated
+MongoDB test database to verify request handling and database
+transactions.
+
+Run the review endpoint tests from `api/`:
+
+```bash
+npm run test:reviews:route
+```
+
+The tests cover:
+
+- Creating a new Song and its first Review.
+- Rolling back Song creation when the first Review fails.
+- Adding a Review to an existing Song.
+- Preserving an existing Song and its reviews after a failed
+  Review submission.
+- Rejecting duplicate reviews from the same user.
+- Rejecting invalid review requests.
+- Handling Deezer metadata retrieval failures.
+- Handling concurrent reviews without duplicating Songs.
+
+Authentication and Deezer responses are mocked. MongoDB is real
+so transaction rollback and database constraints can be verified.
+
+Tests use the separate `echosystem_test` database. Test data is
+cleared automatically and must not contain important records.
+
+Run the complete API test suite:
+
+```bash
+npm test
+```
 
 ## Code organization
 
@@ -200,9 +586,16 @@ delivery require separate manual verification.
 | `email.js` | Send authentication emails |
 | `middleware/` | Reusable session checks |
 | `routes/` | EchoSystem-specific endpoints |
+| `routes/music.js` | Validate music search requests and return normalized results or errors |
 | `models/` | Mongoose models |
 | `tests/` | API integration tests and helpers |
-| `../database/` | MongoDB validators, indexes, and seed scripts |
+| `database/validators.js` | MongoDB collection validators |
+| `scripts/db-setup.js` | Create collections, apply validators, and create indexes |
+| `../database/` | Database documentation and optional demo seeds |
+| `services/ensure-profile.js` | Allocate usernames and create missing profiles |
+| `services/deezer.js` | Deezer API integration, data mapping, caching, request deduplication, rate limiting, and errors |
+| `tests/unit/music.test.js` | Mock-based Deezer service unit tests |
+| `tests/integration/reviews.route.test.js` | Integration tests for review creation, transaction rollback, and concurrency |
 
 The Better Auth handler must be mounted before `express.json()`.
 
