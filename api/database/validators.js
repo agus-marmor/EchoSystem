@@ -1,3 +1,4 @@
+// MongoDB enforces these rules for direct writes as well as writes through Mongoose.
 export const validators = {
     profiles: {
         $jsonSchema: {
@@ -104,7 +105,7 @@ export const validators = {
                 },
             },
             {
-                // Ensure that pairLow is always less than pairHigh and that the requester and recipient IDs match the pairLow and pairHigh values
+                // Require a sorted pair containing exactly the requester and recipient IDs.
                 $expr: {
                     $and: [
                         { $lt: ["$pairLow", "$pairHigh"] }, // Ensure pairLow is less than pairHigh
@@ -250,7 +251,7 @@ export const validators = {
                     bsonType: "objectId",
                 },
                 profileId: {
-                    bsonType: "objectId",
+                    bsonType: ["objectId", "null"],
                 },
                 songId: {
                     bsonType: "objectId",

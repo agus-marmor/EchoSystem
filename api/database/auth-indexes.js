@@ -1,3 +1,4 @@
+// Better Auth uses the native driver, so its indexes are provisioned separately from Mongoose models.
 const authIndexes = {
   user: [
     {

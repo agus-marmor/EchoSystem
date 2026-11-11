@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+# Connect directly while the replica set is still initializing.
 mongo_uri='mongodb://mongo:27017/?directConnection=true&serverSelectionTimeoutMS=2000'
 
 echo "Waiting for MongoDB..."
@@ -58,6 +59,7 @@ mongosh "$mongo_uri" --quiet --eval '
   }
 '
 
+# Wait for a writable primary before database setup starts.
 echo "Waiting for replica set PRIMARY..."
 
 for attempt in {1..30}; do

@@ -151,6 +151,8 @@ Do not log or commit returned session tokens.
 |---|---|---|
 | GET | `/health` | Check API and database connectivity |
 | GET | `/api/me` | Read authenticated user information |
+| POST | `/api/me/account-deletion/request` | Email an account deletion confirmation |
+| POST | `/api/me/account-deletion/confirm` | Confirm deletion and revoke sessions |
 | GET | `/api/profile/me` | Read the authenticated user's profile |
 | POST | `/api/profile` | Legacy profile creation; deprecated for new clients |
 | PATCH | `/api/profile/me` | Update the authenticated user's profile |
@@ -167,6 +169,25 @@ Do not log or commit returned session tokens.
 | POST | `/api/reviews/:reviewId/comments` | Create a comment as the authenticated profile |
 | PATCH | `/api/reviews/:reviewId/comments/:commentId` | Edit your comment |
 | DELETE | `/api/reviews/:reviewId/comments/:commentId` | Delete your comment |
+
+### Account deletion
+
+Both endpoints require a verified email and a session created less than 15
+minutes ago. The same flow applies to email/password and Google accounts.
+
+The request endpoint sends a link to `/confirm-account-deletion#token=…` on
+the web origin. The frontend should read and clear the fragment, then submit
+`{ "token": "...", "confirm": true }` only after the user confirms. The
+confirmation endpoint returns `204` after cleanup commits and expires the
+session cookie. The frontend should clear its cached session at that point.
+Reviews remain visible with `author: null` and can be labeled `[deleted-profile]`.
+
+Tokens expire after 15 minutes. Users can request another email after one
+minute. A transaction rollback leaves the existing token usable until expiry.
+
+Set `ENABLE_ACCOUNT_DELETION=true` only after applying `npm run db:setup` to the
+target database and deploying the confirmation page. The setup step replaces
+the old review uniqueness index so multiple anonymous reviews can coexist.
 
 ### Music search (Deezer)
 

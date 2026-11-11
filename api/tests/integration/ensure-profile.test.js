@@ -6,16 +6,24 @@ import { ensureProfile } from "../../services/ensure-profile.js";
 
 const testUserIds = [];
 
-function createUser(overrides = {}) {
+async function createUser(overrides = {}) {
   const id = new mongoose.Types.ObjectId();
   testUserIds.push(id);
 
-  return {
+  const user = {
     id: id.toHexString(),
     email: `test_${randomUUID().replaceAll("-", "").slice(0, 16)}@example.com`,
     name: "Profile Test",
     ...overrides,
   };
+
+  await mongoose.connection.db.collection("user").insertOne({
+    _id: id,
+    email: user.email,
+    name: user.name,
+  });
+
+  return user;
 }
 
 beforeAll(async () => {
@@ -33,6 +41,10 @@ afterEach(async () => {
     userId: { $in: testUserIds },
   });
 
+  await mongoose.connection.db.collection("user").deleteMany({
+    _id: { $in: testUserIds },
+  });
+
   testUserIds.length = 0;
 });
 
@@ -46,11 +58,11 @@ describe("Automatic profile creation", () => {
       `music_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
 
     const first = await ensureProfile(
-      createUser({ email: `${prefix}@example.com` })
+      await createUser({ email: `${prefix}@example.com` })
     );
 
     const second = await ensureProfile(
-      createUser({ email: `${prefix}@example.org` })
+      await createUser({ email: `${prefix}@example.org` })
     );
 
     expect(first.username).toBe(prefix);
@@ -60,7 +72,7 @@ describe("Automatic profile creation", () => {
   });
 
   it("preserves an existing profile and its edited fields", async () => {
-    const user = createUser();
+    const user = await createUser();
     const original = await ensureProfile(user);
     const editedUsername =
       `edited_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
@@ -91,7 +103,7 @@ describe("Automatic profile creation", () => {
   });
 
   it("concurrent requests create only one profile per user", async () => {
-    const user = createUser();
+    const user = await createUser();
 
     const profiles = await Promise.all([
       ensureProfile(user),

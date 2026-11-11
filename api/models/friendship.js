@@ -68,6 +68,7 @@ friendshipSchema.pre("validate", function () {
   }
 });
 
+// A sorted pair gives both request directions the same unique key.
 friendshipSchema.index(
   { pairLow: 1, pairHigh: 1 },
   { unique: true, name: "unique_friendship_pair" }

@@ -69,10 +69,14 @@ const reviewSchema = new mongoose.Schema(
         autoIndex: false,
     }
 );
-
+// Index to enforce one review per profile per song, but only for reviews that have a valid profileId (i.e., not deleted).
 reviewSchema.index(
-    { profileId: 1, songId: 1 },
-    { unique: true, name: "unique_profile_song_review" }
+  { profileId: 1, songId: 1 },
+  {
+    unique: true,
+    name: "unique_active_profile_song_review",
+    partialFilterExpression: { profileId: { $type: "objectId" } },
+  }
 );
 
 reviewSchema.index(

@@ -117,6 +117,13 @@ beforeEach(async () => {
     }))
   );
 
+  await mongoose.connection.db.collection("user").insertMany(
+    profiles.map(({ userId }) => ({
+      _id: userId,
+      email: `review-test-${userId.toHexString()}@example.invalid`,
+    }))
+  );
+
   await Song.create({
     _id: songId,
     provider: "deezer",
@@ -174,6 +181,9 @@ afterEach(async () => {
     _id: { $in: profileIds },
   });
   await Song.deleteOne({ _id: songId });
+  await mongoose.connection.db.collection("user").deleteMany({
+    _id: { $in: profiles.map(({ userId }) => userId) },
+  });
 });
 
 afterAll(async () => {

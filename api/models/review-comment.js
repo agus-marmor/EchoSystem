@@ -30,6 +30,7 @@ const reviewCommentSchema = new mongoose.Schema(
   }
 );
 
+// Match the comments endpoint's oldest-first ordering, including its _id tie-breaker.
 reviewCommentSchema.index(
   { reviewId: 1, createdAt: 1, _id: 1 },
   { name: "review_comments_oldest" }

@@ -4,6 +4,7 @@ import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { MongoClient, ObjectId } from "mongodb";
 import { sendEmail } from "./email.js";
 import { ensureProfile } from "./services/ensure-profile.js";
+import { createAuthSessionDatabase } from "./services/auth-session-database.js";
 
 if (!process.env.MONGODB_URI) {
   throw new Error("MONGODB_URI is required");
@@ -20,7 +21,8 @@ if (!process.env.BETTER_AUTH_URL) {
 export const authMongoClient = new MongoClient(process.env.MONGODB_URI);
 
 export const auth = betterAuth({
-  database: mongodbAdapter(authMongoClient.db()),
+  // Guard session and linked account inserts against concurrent account cleanup.
+  database: mongodbAdapter(createAuthSessionDatabase(authMongoClient)),
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
   trustedOrigins: [
@@ -32,6 +34,7 @@ export const auth = betterAuth({
     autoSignIn: false,
     resetPasswordTokenExpiresIn: 3600, // 1 hour
     revokeSessionsOnPasswordReset: true,
+    // Email delivery runs in the background. Keep provider errors and tokens out of logs.
     sendResetPassword: async ({ user, url }) => {
       void sendEmail({
         to: user.email,
@@ -82,6 +85,7 @@ export const auth = betterAuth({
     },
     session: {
       create: {
+        // Retry profile provisioning at sign-in if the signup hook could not finish.
         before: async (session) => {
           try {
             const user = await authMongoClient.db()
@@ -90,7 +94,7 @@ export const auth = betterAuth({
                 _id: new ObjectId(session.userId),
               });
 
-            if (!user){
+            if (!user) {
               throw new Error("Authentication user is missing");
             }
             await ensureProfile({
@@ -107,7 +111,7 @@ export const auth = betterAuth({
             });
           }
 
-          return {data: session};
+          return { data: session };
         }
       }
     }

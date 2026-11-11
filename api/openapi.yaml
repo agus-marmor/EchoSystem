@@ -551,6 +551,61 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '500':
           description: Unexpected server error.
+  /api/me/account-deletion/request:
+    post:
+      operationId: requestAccountDeletion
+      summary: Request an account deletion email
+      description: Requires account deletion to be enabled and a recent session with a verified email.
+      tags: [Profile]
+      security:
+        - SessionCookie: []
+      responses:
+        '202':
+          description: Confirmation email sent.
+        '401':
+          description: Sign-in required.
+        '403':
+          description: Recent sign-in and verified email required, or origin rejected.
+        '404':
+          description: Account deletion is disabled.
+        '429':
+          description: Another confirmation email was requested within the last minute.
+        '503':
+          description: Email delivery failed.
+  /api/me/account-deletion/confirm:
+    post:
+      operationId: confirmAccountDeletion
+      summary: Confirm deletion of the signed-in account
+      description: Requires a recent session and an unexpired confirmation token for that account. Reviews remain visible without an author.
+      tags: [Profile]
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, confirm]
+              properties:
+                token:
+                  type: string
+                  pattern: '^[A-Za-z0-9_-]{43}$'
+                confirm:
+                  const: true
+      responses:
+        '204':
+          description: Account deleted and session cookie expired.
+        '400':
+          description: Invalid confirmation or expired token.
+        '401':
+          description: Sign-in required.
+        '403':
+          description: Recent sign-in and verified email required, or origin rejected.
+        '404':
+          description: Account deletion is disabled.
+        '500':
+          description: Unexpected server error.
   /api/profile/me:
     get:
       operationId: getMyProfile
@@ -1561,7 +1616,10 @@ components:
         _id:
           $ref: "#/components/schemas/ObjectId"
         profileId:
-          $ref: "#/components/schemas/ObjectId"
+          description: The author's profile ID, or null after account deletion.
+          anyOf:
+            - $ref: "#/components/schemas/ObjectId"
+            - type: "null"
         songId:
           $ref: "#/components/schemas/ObjectId"
         rating: { type: number, minimum: 1, maximum: 5, multipleOf: 0.25 }

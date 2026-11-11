@@ -2,7 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import Profile from "../models/profile.js";
 import { requireSession } from "../middleware/require-session.js";
-
+import { AccountUnavailableError, guardAccountWrite } from "../services/account-write-guard.js";
 const router = Router();
 
 router.use(requireSession);
@@ -36,6 +36,7 @@ router.patch("/me", async (req, res, next) => { // PATCH /api/profile/me (Update
       return res.status(400).json({ error: "Invalid profile updated" });
     }
 
+    // Allow only public profile fields. Ownership and internal IDs come from the server.
     const allowedFields = [
       "username",
       "displayName",
@@ -226,14 +227,33 @@ router.post("/", async (req, res, next) => { // POST /api/profile (Create a new 
       });
     }
 
-    const profile = await Profile.create({
-      userId: new mongoose.Types.ObjectId(req.authSession.user.id),
-      username: normalizedUsername,
-      displayName: normalizedDisplayName,
-    });
+    const userId = new mongoose.Types.ObjectId(req.authSession.user.id);
+    const session = await mongoose.startSession();
 
-    return res.status(201).json({ profile });
+    try {
+      const profile = await session.withTransaction(async () => {
+        await guardAccountWrite(userId, session);
+
+        const [createdProfile] = await Profile.create(
+          [{
+            userId,
+            username: normalizedUsername,
+            displayName: normalizedDisplayName,
+          }],
+          { session }
+        );
+
+        return createdProfile;
+      });
+
+      return res.status(201).json({ profile });
+    } finally {
+      await session.endSession();
+    }
   } catch (error) {
+    if (error instanceof AccountUnavailableError) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
     if (error.code === 11000) {
       const usernameConflict =
         error.keyPattern?.username ||

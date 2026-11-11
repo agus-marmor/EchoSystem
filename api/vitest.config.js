@@ -5,6 +5,7 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.js"],
     setupFiles: ["./tests/setup.js"],
+    // Integration suites share one test database and some reset their collections.
     fileParallelism: false,
     hookTimeout: 30000,
   },

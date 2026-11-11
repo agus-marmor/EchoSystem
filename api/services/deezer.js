@@ -121,6 +121,7 @@ export function createDeezerService({
     const cached = cache.get(key);
     if (cached && cached.expiresAt > now()) return cached.result;
     if (cached) cache.delete(key);
+    // Concurrent requests for the same page share the upstream fetch.
     if (pending.has(key)) return pending.get(key);
 
     const promise = fetchPage(query, page, limit);

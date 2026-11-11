@@ -171,12 +171,24 @@ beforeEach(async () => {
       displayName: "Review Test Two",
     },
   ]);
+  await mongoose.connection.db.collection("user").insertMany(
+    profiles.map(({ userId }) => ({
+      _id: userId,
+      email: `review-create-${userId.toHexString()}@example.invalid`,
+    }))
+  );
 
   deezerService.getTrack.mockResolvedValue({ ...metadata });
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
+
+  await mongoose.connection.db.collection("user").deleteMany({
+    _id: {
+      $in: testUsers.ids.map((id) => new mongoose.Types.ObjectId(id)),
+    },
+  });
 });
 
 // Clean up after all tests.

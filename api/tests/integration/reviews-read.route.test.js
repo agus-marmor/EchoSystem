@@ -135,6 +135,38 @@ describe("GET /api/reviews/:reviewId", () => {
     expect(response.body.review.updatedAt).toBeDefined();
   });
 
+  it("returns multiple anonymized reviews of the same song with no author", async () => {
+    const second = await Review.create({
+      profileId: new mongoose.Types.ObjectId(),
+      songId: review.songId,
+      rating: 3,
+      text: "A second review of the same song.",
+    });
+    extraReviewIds.push(second._id);
+
+    await Review.collection.updateMany(
+      { _id: { $in: [reviewId, second._id] } },
+      { $set: { profileId: null } }
+    );
+
+    const detail = await request(app).get(`/api/reviews/${reviewId}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.review).toMatchObject({ profileId: null, author: null });
+
+    const listing = await request(app)
+      .get("/api/reviews")
+      .query({ songId: review.songId.toHexString() });
+    expect(listing.status).toBe(200);
+    expect(listing.body.reviews).toHaveLength(2);
+    expect(listing.body.reviews).toEqual(expect.arrayContaining(
+      [reviewId, second._id].map((id) => expect.objectContaining({
+        _id: id.toHexString(),
+        profileId: null,
+        author: null,
+      }))
+    ));
+  });
+
   it.each([
     "invalid",
     "123",

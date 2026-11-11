@@ -49,6 +49,7 @@ export function validateReviewFields(body, { partial = false } = {}) {
     value.text = body.text.trim();
   }
 
+  // On creation, omitted annotations default to empty. On PATCH, omission preserves them.
   if (!partial || has("annotations")) {
     const annotations = has("annotations") ? body.annotations : [];
 

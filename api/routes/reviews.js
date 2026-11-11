@@ -13,7 +13,9 @@ import { updateReviewLike } from "../services/review-likes.js";
 import { fromNodeHeaders } from "better-auth/node";
 import { auth } from "../auth.js";
 import { createReviewComment } from "../services/review-comments.js";
+import { AccountUnavailableError, guardAccountWrite } from "../services/account-write-guard.js";
 const router = Router();
+
 
 
 // POST /api/reviews
@@ -21,7 +23,6 @@ router.post("/", requireSession, async (req, res, next) => {
   try {
     const body = req.body;
 
-    // 1. Validate the request before writing to MongoDB.
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return res.status(400).json({ error: "Invalid request body" });
     }
@@ -66,7 +67,7 @@ router.post("/", requireSession, async (req, res, next) => {
       annotations: cleanAnnotations,
     } = validation.value;
 
-    // 2. Find the current user's profile.
+    // Auth user IDs identify profiles. Reviews store the profile's own _id.
     const userId = new mongoose.Types.ObjectId(
       req.authSession.user.id
     );
@@ -80,8 +81,8 @@ router.post("/", requireSession, async (req, res, next) => {
     }
 
 
-    // 3. Validate the review against Mongoose rules.
-    // This does not save anything yet.
+    // Validate the review before fetching track metadata or opening a transaction.
+    // The real song ID is assigned when the review is saved.
     const reviewDraft = new Review({
       profileId: profile._id,
       songId: new mongoose.Types.ObjectId(), // temporary ID for validation
@@ -102,7 +103,6 @@ router.post("/", requireSession, async (req, res, next) => {
       throw error;
     }
 
-    // 4. Prepare the song lookup and review data.
     const filter = {
       provider,
       providerTrackId: trackId,
@@ -118,25 +118,16 @@ router.post("/", requireSession, async (req, res, next) => {
     let review;
     let metadata;
 
-    // 5. Try to create the review, handling concurrent song creation.
+    // Retry if another request inserts the same provider track first.
     const MAX_ATTEMPTS = 3;
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-      // Always check the database again on each attempt.
       const song = await Song.findOne(filter);
 
-      if (song) {
-        // Song already exists: only create the review.
-        review = await Review.create({
-          ...reviewData,
-          songId: song._id,
-        });
 
-        break;
-      }
 
-      // Fetch and validate Deezer metadata only once.
-      if (!metadata) {
+      // Reuse fetched metadata across retries and keep network calls outside the transaction.
+      if (!song && !metadata) {
         metadata = await deezerService.getTrack(trackId);
 
         const songDraft = new Song(metadata);
@@ -159,9 +150,11 @@ router.post("/", requireSession, async (req, res, next) => {
       const session = await mongoose.startSession();
 
       try {
-        await session.withTransaction(async () => {
-          // Create or find the Song inside the transaction.
-          const newSong = await Song.findOneAndUpdate(
+        review = await session.withTransaction(async () => {
+          // Use the same transaction for the account guard and review insert.
+          await guardAccountWrite(userId, session);
+
+          const savedSong = song ?? await Song.findOneAndUpdate(
             filter,
             { $setOnInsert: metadata },
             {
@@ -173,19 +166,13 @@ router.post("/", requireSession, async (req, res, next) => {
             }
           );
 
-          // Create the Review in the same transaction.
           const [createdReview] = await Review.create(
-            [{
-              ...reviewData,
-              songId: newSong._id,
-            }],
+            [{ ...reviewData, songId: savedSong._id }],
             { session }
           );
 
-          review = createdReview;
+          return createdReview;
         });
-
-        // Transaction committed successfully.
         break;
 
       } catch (error) {
@@ -193,14 +180,14 @@ router.post("/", requireSession, async (req, res, next) => {
           error.code === 11000 &&
           error.keyPattern?.provider &&
           error.keyPattern?.providerTrackId;
-
-        // Only retry when another request may have
-        // created the same Song concurrently.
+        // The account may have disappeared after the request authenticated.
+        if (error instanceof AccountUnavailableError) {
+          return res.status(401).json({ error: "Unauthorized" });
+        }
         if (!duplicateSong || attempt === MAX_ATTEMPTS - 1) {
           throw error;
         }
 
-        // Short delay before checking for the Song again.
         await new Promise((resolve) =>
           setTimeout(resolve, 50 * (attempt + 1))
         );
@@ -218,7 +205,6 @@ router.post("/", requireSession, async (req, res, next) => {
       });
     }
 
-    // 7. Return the saved review.
     return res.status(201).json({
       message: "Review created successfully",
       review,
@@ -251,7 +237,6 @@ router.post("/", requireSession, async (req, res, next) => {
       });
     }
 
-    // Unexpected errors go to Express error handling.
     next(error);
   }
 });
@@ -279,9 +264,11 @@ router.get("/:reviewId", async (req, res, next) => {
       });
     }
 
-    const author = await Profile.findById(review.profileId)
-      .select("_id username displayName avatarUrl")
-      .lean();
+    const author = review.profileId
+      ? await Profile.findById(review.profileId)
+        .select("_id username displayName avatarUrl")
+        .lean()
+      : null;
 
     return res.status(200).json({
       review: {
@@ -359,6 +346,7 @@ router.get("/", async (req, res, next) => {
       [field]: new mongoose.Types.ObjectId(id),
     };
 
+    // The _id sort breaks timestamp ties and matches the listing indexes.
     const [reviews, total] = await Promise.all([
       Review.find(filter)
         .select(
@@ -371,8 +359,13 @@ router.get("/", async (req, res, next) => {
       Review.countDocuments(filter),
     ]);
 
+    // Fetch public author fields in one query for this page.
     const authorIds = [
-      ...new Set(reviews.map((review) => review.profileId.toString())),
+      ...new Set(
+        reviews
+          .filter((review) => review.profileId != null)
+          .map((review) => review.profileId.toString())
+      ),
     ];
 
     const authors = await Profile.find({
@@ -388,7 +381,7 @@ router.get("/", async (req, res, next) => {
     return res.status(200).json({
       reviews: reviews.map((review) => ({
         ...review,
-        author: authorsById.get(review.profileId.toString()) ?? null,
+        author: authorsById.get(review.profileId?.toString()) ?? null,
       })),
       page,
       pageSize: limit,
@@ -443,7 +436,7 @@ router.patch("/:reviewId", requireSession, async (req, res, next) => {
       });
     }
 
-    if (!existing.profileId.equals(profile._id)) {
+    if (!existing.profileId?.equals(profile._id)) {
       return res.status(403).json({
         error: "You can only edit your own reviews",
       });
@@ -520,10 +513,11 @@ router.delete("/:reviewId", requireSession, async (req, res, next) => {
         return "missing";
       }
 
-      if (!review.profileId.equals(profile._id)) {
+      if (!review.profileId?.equals(profile._id)) {
         return "forbidden";
       }
 
+      // Delete children and their parent together so a failure rolls back the entire removal.
       await ReviewLike.deleteMany(
         { reviewId: review._id },
         { session }
@@ -610,6 +604,7 @@ async function setReviewLike(req, res, next, liked) {
     }
 
     const result = await updateReviewLike({
+      userId: req.authSession.user.id,
       reviewId: new mongoose.Types.ObjectId(reviewId),
       profileId: profile._id,
       liked,
@@ -621,6 +616,9 @@ async function setReviewLike(req, res, next, liked) {
 
     return res.status(200).json(result);
   } catch (error) {
+    if (error instanceof AccountUnavailableError) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
     next(error);
   }
 }
@@ -655,6 +653,7 @@ router.get("/:reviewId/likes", async (req, res, next) => {
       ? await Profile.findOne({ userId: session.user.id }).select("_id").lean()
       : null;
 
+    // Compute the total and the caller's like status from the same aggregation.
     const [summary] = await ReviewLike.aggregate([
       { $match: { reviewId: review._id } },
       {
@@ -790,6 +789,7 @@ router.post("/:reviewId/comments", requireSession, async (req, res, next) => {
     }
 
     const comment = await createReviewComment({
+      userId: req.authSession.user.id,
       reviewId: new mongoose.Types.ObjectId(reviewId),
       profileId: profile._id,
       text,
@@ -803,6 +803,9 @@ router.post("/:reviewId/comments", requireSession, async (req, res, next) => {
       comment: { ...comment, author: profile },
     });
   } catch (error) {
+    if (error instanceof AccountUnavailableError) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
     next(error);
   }
 });

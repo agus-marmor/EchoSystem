@@ -10,9 +10,11 @@ async function start() {
     throw new Error("MONGODB_URI is required");
   }
 
+  // Better Auth uses the native client. Application models use the Mongoose connection.
   await authMongoClient.connect();
   await mongoose.connect(process.env.MONGODB_URI);
 
+  // Swagger UI is a development dependency and is omitted from the production image.
   if (process.env.NODE_ENV !== "production") {
     const { default: swaggerUi } = await import("swagger-ui-express");
     const specPath = fileURLToPath(new URL("./openapi.yaml", import.meta.url));

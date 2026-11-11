@@ -52,6 +52,7 @@ async function setupDatabase() {
                 validationAction: "error",
             };
 
+            // Apply validator changes in place so setup can be rerun without dropping data.
             if (existing.length === 0) {
                 await mongoose.connection.db.createCollection(collectionName, options);
             } else {
@@ -62,6 +63,14 @@ async function setupDatabase() {
             }
 
             await model.createIndexes();
+            if (collectionName === "reviews") {
+                const reviews = mongoose.connection.db.collection("reviews");
+                const indexes = await reviews.indexes();
+
+                if (indexes.some(({ name }) => name === "unique_profile_song_review")) {
+                    await reviews.dropIndex("unique_profile_song_review");
+                }
+            }
 
             console.log(`Collection, validator, and indexes ready: ${collectionName}`);
         }

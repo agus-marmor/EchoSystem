@@ -46,7 +46,10 @@ and is not implemented by the schema alone.
 
 ## Reviews, comments, and likes
 
-The reviews collection stores one editable main review per profile/song.
+The reviews collection stores one editable main review per active profile/song.
+Account cleanup keeps the review and clears its profile ID. The partial unique
+index excludes those anonymous reviews, and other users' likes and comments
+remain attached.
 Ratings range from 1 to 5 in increments of 0.25. Review text is required
 and limited to 5,000 characters.
 

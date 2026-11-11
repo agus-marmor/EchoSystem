@@ -26,6 +26,7 @@ const reviewLikeSchema = new mongoose.Schema(
   }
 );
 
+// A profile can like a given review once.
 reviewLikeSchema.index(
   { reviewId: 1, profileId: 1 },
   { unique: true, name: "unique_review_profile_like" }

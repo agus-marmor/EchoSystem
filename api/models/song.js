@@ -123,6 +123,7 @@ const songSchema = new mongoose.Schema(
   }
 );
 
+// A provider's track ID identifies one song document across review requests.
 songSchema.index(
   { provider: 1, providerTrackId: 1 },
   { unique: true, name: "unique_provider_track" }

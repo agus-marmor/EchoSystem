@@ -54,6 +54,7 @@ const profileSchema = new mongoose.Schema(
   }
 );
 
+// Unique indexes keep usernames distinct and limit each auth user to one profile.
 profileSchema.index(
   { username: 1 },
   { unique: true, name: "unique_username" }
