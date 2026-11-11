@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { expo } from "@better-auth/expo"
 import { MongoClient, ObjectId } from "mongodb";
 import { sendEmail } from "./email.js";
 import { ensureProfile } from "./services/ensure-profile.js";
@@ -25,8 +26,9 @@ export const auth = betterAuth({
   database: mongodbAdapter(createAuthSessionDatabase(authMongoClient)),
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
+  plugins: [expo()],
   trustedOrigins: [
-    process.env.WEB_ORIGIN || "http://localhost:3000",
+    process.env.WEB_ORIGIN || "http://localhost:3000", "echosystem://",
   ],
   emailAndPassword: {
     enabled: true,
