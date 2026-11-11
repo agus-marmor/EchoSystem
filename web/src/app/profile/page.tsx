@@ -621,52 +621,6 @@ export default function ProfilePage() {
             {/* figma-inspired social layout */}
             <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr_1fr]">
 
-              {/* left: comments */}
-              <section className="rounded-3xl border border-[#372B50] bg-[#181420] p-6">
-
-                <div className="flex items-center justify-between">
-
-                  <h2 className="text-lg font-bold">
-
-                    My Reviews
-                  </h2>
-
-                  <span className="text-xl text-[#B69AFF]">
-
-                    ♡
-                  </span>
-
-                </div>
-
-
-                <p className="mt-2 text-sm text-[#A39AAC]">
-
-                  Your opinions, your soundtrack.
-                </p>
-
-
-                <div className="mt-6 rounded-2xl border border-dashed border-[#514366] bg-[#272134]/50 p-5 text-center">
-
-                  <p className="text-3xl text-[#B69AFF]">
-
-                    ☆
-                  </p>
-
-                  <p className="mt-3 text-sm font-medium">
-
-                    No reviews to display
-                  </p>
-
-                  <p className="mt-2 text-xs leading-5 text-[#A39AAC]">
-
-                    Your ratings and comments will show
-                    here once reviews are connected.
-                  </p>
-
-                </div>
-
-              </section>
-
 
               {/* center: music identity */}
               <section className="rounded-3xl border border-[#372B50] bg-[#181420] p-6">
@@ -749,6 +703,53 @@ export default function ProfilePage() {
                 </div>
 
               </section>
+
+              {/* left: comments */}
+              <section className="rounded-3xl border border-[#372B50] bg-[#181420] p-6">
+
+                <div className="flex items-center justify-between">
+
+                  <h2 className="text-lg font-bold">
+
+                    My Reviews
+                  </h2>
+
+                  <span className="text-xl text-[#B69AFF]">
+
+                    ♡
+                  </span>
+
+                </div>
+
+
+                <p className="mt-2 text-sm text-[#A39AAC]">
+
+                  Your opinions, your soundtrack.
+                </p>
+
+
+                <div className="mt-6 rounded-2xl border border-dashed border-[#514366] bg-[#272134]/50 p-5 text-center">
+
+                  <p className="text-3xl text-[#B69AFF]">
+
+                    ☆
+                  </p>
+
+                  <p className="mt-3 text-sm font-medium">
+
+                    No reviews to display
+                  </p>
+
+                  <p className="mt-2 text-xs leading-5 text-[#A39AAC]">
+
+                    Your ratings and comments will show
+                    here once reviews are connected.
+                  </p>
+
+                </div>
+
+              </section>
+
 
 
               {/* right: friends */}
