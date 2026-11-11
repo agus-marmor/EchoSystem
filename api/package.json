@@ -13,6 +13,7 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@better-auth/expo": "1.7.12",
     "@better-auth/mongo-adapter": "^1.7.12",
     "better-auth": "^1.7.12",
     "cors": "^2.8.6",

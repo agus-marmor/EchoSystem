@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { MongoClient } from "mongodb";
 import { sendEmail } from "./email.js";
+import { expo } from "@better-auth/expo";
 
 if (!process.env.MONGODB_URI) {
   throw new Error("MONGODB_URI is required");
