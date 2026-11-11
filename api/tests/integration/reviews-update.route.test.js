@@ -86,9 +86,6 @@ beforeEach(async () => {
     songId: new mongoose.Types.ObjectId(),
     rating: 4,
     text: "Original review.",
-    annotations: [
-      { excerpt: "Original passage", text: "Original commentary." },
-    ],
   });
 });
 
@@ -139,9 +136,6 @@ describe("PATCH /api/reviews/:reviewId", () => {
       const response = await update({
         rating: 4.75,
         text: "  Updated review.  ",
-        annotations: [
-          { excerpt: "  New passage  ", text: "  New commentary.  " },
-        ],
       });
 
       expect(response.status).toBe(200);
@@ -151,9 +145,6 @@ describe("PATCH /api/reviews/:reviewId", () => {
         songId: review.songId.toString(),
         rating: 4.75,
         text: "Updated review.",
-        annotations: [
-          { excerpt: "New passage", text: "New commentary." },
-        ],
         createdAt: review.createdAt.toISOString(),
       });
 
@@ -163,9 +154,6 @@ describe("PATCH /api/reviews/:reviewId", () => {
 
       expect(saved.rating).toBe(4.75);
       expect(saved.text).toBe("Updated review.");
-      expect(saved.annotations).toEqual([
-        { excerpt: "New passage", text: "New commentary." },
-      ]);
       expect(saved.updatedAt.getTime()).toBeGreaterThanOrEqual(
         review.updatedAt.getTime()
       );
@@ -180,19 +168,6 @@ describe("PATCH /api/reviews/:reviewId", () => {
 
       expect(saved.rating).toBe(3.25);
       expect(saved.text).toBe(review.text);
-      expect(saved.annotations).toEqual(
-        review.annotations.map((annotation) => annotation.toObject())
-      );
-    });
-
-    it("clears annotations with an empty array", async () => {
-      const response = await update({ annotations: [] });
-
-      expect(response.status).toBe(200);
-      expect(response.body.review.annotations).toEqual([]);
-      expect(
-        (await Review.findById(reviewId).lean()).annotations
-      ).toEqual([]);
     });
   });
 
@@ -205,20 +180,7 @@ describe("PATCH /api/reviews/:reviewId", () => {
       ["string rating", { rating: "4" }],
       ["blank text", { text: "   " }],
       ["oversized text", { text: "x".repeat(5001) }],
-      ["null annotations", { annotations: null }],
-      [
-        "blank excerpt",
-        { annotations: [{ excerpt: " ", text: "Commentary" }] },
-      ],
-      [
-        "too many annotations",
-        {
-          annotations: Array.from({ length: 11 }, () => ({
-            excerpt: "Passage",
-            text: "Commentary",
-          })),
-        },
-      ],
+      ["retired annotations field", { annotations: [] }],
       ["profile ownership change", { profileId: "000000000000000000000999" }],
       ["song reference change", { songId: "000000000000000000000999" }],
       ["internal ID change", { _id: "000000000000000000000999" }],

@@ -33,7 +33,6 @@ function review(overrides = {}) {
     songId: new mongoose.Types.ObjectId(),
     rating: 4.25,
     text: "My overall review.",
-    annotations: [],
     ...overrides,
   });
 }
@@ -48,43 +47,6 @@ const invalidReviews = [
   ["missing text", { text: undefined }],
   ["blank text", { text: "   " }],
   ["oversized text", { text: "x".repeat(5001) }],
-  [
-    "too many annotations",
-    {
-      annotations: Array.from({ length: 11 }, () => ({
-        excerpt: "Passage",
-        text: "Commentary",
-      })),
-    },
-  ],
-  [
-    "blank excerpt",
-    {
-      annotations: [{ excerpt: "   ", text: "Commentary" }],
-    },
-  ],
-  [
-    "blank annotation commentary",
-    {
-      annotations: [{ excerpt: "Passage", text: "   " }],
-    },
-  ],
-  [
-    "oversized excerpt",
-    {
-      annotations: [
-        { excerpt: "x".repeat(301), text: "Commentary" },
-      ],
-    },
-  ],
-  [
-    "oversized annotation commentary",
-    {
-      annotations: [
-        { excerpt: "Passage", text: "x".repeat(1001) },
-      ],
-    },
-  ],
 ];
 
 beforeAll(async () => {
@@ -153,27 +115,9 @@ describe("Review model", () => {
     });
   });
 
-  describe("Lyric annotations", () => {
-    it("supports reviews without annotations and with ten annotations", async () => {
-      const plain = review();
-      delete plain.annotations;
-
-      const savedPlain = await Review.create(plain);
-
-      expect(savedPlain.annotations).toHaveLength(0);
-
-      const annotated = await Review.create(
-        review({
-          annotations: Array.from({ length: 10 }, () => ({
-            excerpt: "A short selected passage",
-            text: "My interpretation.",
-          })),
-        })
-      );
-
-      expect(annotated.annotations).toHaveLength(10);
-      expect(annotated.annotations[0]._id).toBeUndefined();
-    });
+  it("rejects the retired annotations field in direct database writes", async () => {
+    await expect(Review.collection.insertOne(review({ annotations: [] })))
+      .rejects.toMatchObject({ code: 121 });
   });
 
   describe("Uniqueness", () => {

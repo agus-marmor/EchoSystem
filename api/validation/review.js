@@ -3,7 +3,7 @@ export function validateReviewFields(body, { partial = false } = {}) {
     return { error: "Invalid request body" };
   }
 
-  const allowedFields = ["rating", "text", "annotations"];
+  const allowedFields = ["rating", "text"];
   const keys = Object.keys(body);
 
   if (keys.some((key) => !allowedFields.includes(key))) {
@@ -47,38 +47,6 @@ export function validateReviewFields(body, { partial = false } = {}) {
     }
 
     value.text = body.text.trim();
-  }
-
-  // On creation, omitted annotations default to empty. On PATCH, omission preserves them.
-  if (!partial || has("annotations")) {
-    const annotations = has("annotations") ? body.annotations : [];
-
-    if (
-      !Array.isArray(annotations) ||
-      annotations.length > 10 ||
-      annotations.some(
-        (annotation) =>
-          !annotation ||
-          typeof annotation !== "object" ||
-          Array.isArray(annotation) ||
-          Object.keys(annotation).some(
-            (key) => !["excerpt", "text"].includes(key)
-          ) ||
-          typeof annotation.excerpt !== "string" ||
-          !annotation.excerpt.trim() ||
-          annotation.excerpt.trim().length > 300 ||
-          typeof annotation.text !== "string" ||
-          !annotation.text.trim() ||
-          annotation.text.trim().length > 1000
-      )
-    ) {
-      return { error: "Invalid annotations" };
-    }
-
-    value.annotations = annotations.map((annotation) => ({
-      excerpt: annotation.excerpt.trim(),
-      text: annotation.text.trim(),
-    }));
   }
 
   return { value };

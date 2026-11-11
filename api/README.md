@@ -275,13 +275,7 @@ Deezer when the song is not already stored in MongoDB.
   "provider": "deezer",
   "trackId": "123456789",
   "rating": 4.5,
-  "text": "Great song!",
-  "annotations": [
-    {
-      "excerpt": "Example lyrics",
-      "text": "My interpretation of these lyrics."
-    }
-  ]
+  "text": "Great song!"
 }
 ```
 
@@ -291,9 +285,6 @@ Deezer when the song is not already stored in MongoDB.
 - `trackId`: Positive numeric string.
 - `rating`: Between 1 and 5 in quarter-star increments.
 - `text`: Required, 1–5000 characters after trimming.
-- `annotations`: Optional array of up to 10 entries.
-- Each annotation requires an `excerpt` (1–300 characters)
-  and `text` (1–1000 characters).
 - Unexpected request fields are rejected.
 
 **Database behavior:**
@@ -361,10 +352,8 @@ Accepts a nonempty subset of:
 
 - `rating`: 1–5 in quarter-star increments.
 - `text`: 1–5000 characters after trimming.
-- `annotations`: up to 10 entries using the creation rules.
 
-Omitted fields remain unchanged. An empty annotations array clears
-annotations. Null annotations, unknown fields, and changes to IDs,
+Omitted fields remain unchanged. Unknown fields and changes to IDs,
 ownership, song references, or timestamps are rejected.
 
 Success returns HTTP 200 with `{ "review": ... }`.

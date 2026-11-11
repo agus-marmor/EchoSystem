@@ -73,12 +73,6 @@ const payload = {
   trackId,
   rating: 4.5,
   text: "A very good song",
-  annotations: [
-    {
-      excerpt: "Example lyrics",
-      text: "My interpretation",
-    },
-  ],
 };
 
 // Fake Deezer metadata matching the Song schema.
@@ -330,10 +324,13 @@ describe("POST /api/reviews - MongoDB transactions", () => {
   });
 
   // TEST 6
-  it("rejects invalid review input", async () => {
+  it.each([
+    ["an invalid rating", { rating: 9 }],
+    ["the retired annotations field", { annotations: [] }],
+  ])("rejects %s", async (_description, fields) => {
     const response = await postReview("one", {
       ...payload,
-      rating: 9,
+      ...fields,
     });
 
     expect(response.status).toBe(400);

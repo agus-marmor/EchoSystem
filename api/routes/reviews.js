@@ -27,7 +27,7 @@ router.post("/", requireSession, async (req, res, next) => {
       return res.status(400).json({ error: "Invalid request body" });
     }
 
-    const allowedFields = ["provider", "trackId", "rating", "text", "annotations"];
+    const allowedFields = ["provider", "trackId", "rating", "text"];
 
     if (Object.keys(body).some((key) => !allowedFields.includes(key))) {
       return res.status(400).json({ error: "Unexpected review fields" });
@@ -61,11 +61,7 @@ router.post("/", requireSession, async (req, res, next) => {
       });
     }
 
-    const {
-      rating,
-      text,
-      annotations: cleanAnnotations,
-    } = validation.value;
+    const { rating, text } = validation.value;
 
     // Auth user IDs identify profiles. Reviews store the profile's own _id.
     const userId = new mongoose.Types.ObjectId(
@@ -88,7 +84,6 @@ router.post("/", requireSession, async (req, res, next) => {
       songId: new mongoose.Types.ObjectId(), // temporary ID for validation
       rating,
       text: text.trim(),
-      annotations: cleanAnnotations,
     });
 
     try {
@@ -112,7 +107,6 @@ router.post("/", requireSession, async (req, res, next) => {
       profileId: profile._id,
       rating,
       text: text.trim(),
-      annotations: cleanAnnotations,
     };
 
     let review;
@@ -254,7 +248,7 @@ router.get("/:reviewId", async (req, res, next) => {
 
     const review = await Review.findById(reviewId)
       .select(
-        "_id profileId songId rating text annotations createdAt updatedAt"
+        "_id profileId songId rating text createdAt updatedAt"
       )
       .lean();
 
@@ -350,7 +344,7 @@ router.get("/", async (req, res, next) => {
     const [reviews, total] = await Promise.all([
       Review.find(filter)
         .select(
-          "_id profileId songId rating text annotations createdAt updatedAt"
+          "_id profileId songId rating text createdAt updatedAt"
         )
         .sort({ createdAt: -1, _id: -1 })
         .skip((page - 1) * limit)
@@ -454,7 +448,7 @@ router.patch("/:reviewId", requireSession, async (req, res, next) => {
       }
     )
       .select(
-        "_id profileId songId rating text annotations createdAt updatedAt"
+        "_id profileId songId rating text createdAt updatedAt"
       )
       .lean();
 

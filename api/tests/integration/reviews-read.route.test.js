@@ -77,12 +77,6 @@ beforeEach(async () => {
     songId: new mongoose.Types.ObjectId(),
     rating: 4.25,
     text: "A thoughtful song.",
-    annotations: [
-      {
-        excerpt: "A selected passage",
-        text: "My interpretation.",
-      },
-    ],
   });
 });
 
@@ -115,12 +109,6 @@ describe("GET /api/reviews/:reviewId", () => {
       songId: review.songId.toString(),
       rating: 4.25,
       text: "A thoughtful song.",
-      annotations: [
-        {
-          excerpt: "A selected passage",
-          text: "My interpretation.",
-        },
-      ],
     });
 
     expect(response.body.review.author).toEqual({

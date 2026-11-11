@@ -237,6 +237,7 @@ export const validators = {
     },
     reviews: {
         $jsonSchema: {
+            not: { required: ["annotations"] },
             bsonType: "object",
             required: [
                 "profileId",
@@ -267,28 +268,6 @@ export const validators = {
                     minLength: 1,
                     maxLength: 5000,
                     pattern: "\\S",
-                },
-                annotations: {
-                    bsonType: "array",
-                    maxItems: 10,
-                    items: {
-                        bsonType: "object",
-                        required: ["excerpt", "text"],
-                        properties: {
-                            excerpt: {
-                                bsonType: "string",
-                                minLength: 1,
-                                maxLength: 300,
-                                pattern: "\\S",
-                            },
-                            text: {
-                                bsonType: "string",
-                                minLength: 1,
-                                maxLength: 1000,
-                                pattern: "\\S",
-                            },
-                        },
-                    },
                 },
                 createdAt: {
                     bsonType: "date",

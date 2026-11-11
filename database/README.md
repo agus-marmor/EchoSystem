@@ -53,9 +53,8 @@ remain attached.
 Ratings range from 1 to 5 in increments of 0.25. Review text is required
 and limited to 5,000 characters.
 
-Reviews may include up to 10 lyric annotations. Each annotation contains
-a required excerpt of up to 300 characters and commentary of up to
-1,000 characters.
+Run `npm run db:setup` when upgrading an existing database to remove retired
+lyric annotations from saved reviews. This cleanup is idempotent.
 
 reviewComments stores flat comments on reviews, with required text of
 up to 2,000 characters and creation/update timestamps.

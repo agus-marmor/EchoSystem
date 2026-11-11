@@ -267,7 +267,7 @@ paths:
     patch:
       operationId: updateReview
       summary: Edit your review
-      description: Omitted fields stay unchanged. Send an empty annotations array to clear it.
+      description: Omitted fields stay unchanged.
       tags: [Reviews]
       security:
         - SessionCookie: []
@@ -1591,14 +1591,6 @@ components:
         displayName: { type: string }
         avatarUrl: { type: string }
 
-    ReviewAnnotation:
-      type: object
-      required: [excerpt, text]
-      properties:
-        excerpt: { type: string, minLength: 1, maxLength: 300 }
-        text: { type: string, minLength: 1, maxLength: 1000 }
-      additionalProperties: false
-
     Review:
       type: object
       required:
@@ -1608,7 +1600,6 @@ components:
           songId,
           rating,
           text,
-          annotations,
           createdAt,
           updatedAt,
         ]
@@ -1624,11 +1615,6 @@ components:
           $ref: "#/components/schemas/ObjectId"
         rating: { type: number, minimum: 1, maximum: 5, multipleOf: 0.25 }
         text: { type: string, minLength: 1, maxLength: 5000 }
-        annotations:
-          type: array
-          maxItems: 10
-          items:
-            $ref: "#/components/schemas/ReviewAnnotation"
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -1668,9 +1654,6 @@ components:
           $ref: "#/components/schemas/Review/properties/rating"
         text:
           $ref: "#/components/schemas/Review/properties/text"
-        annotations:
-          $ref: "#/components/schemas/Review/properties/annotations"
-
     ReviewUpdate:
       type: object
       additionalProperties: false
@@ -1680,8 +1663,6 @@ components:
           $ref: "#/components/schemas/Review/properties/rating"
         text:
           $ref: "#/components/schemas/Review/properties/text"
-        annotations:
-          $ref: "#/components/schemas/Review/properties/annotations"
     ReviewLikeSummary:
       type: object
       required: [count, likedByMe]

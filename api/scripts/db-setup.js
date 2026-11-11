@@ -65,6 +65,11 @@ async function setupDatabase() {
             await model.createIndexes();
             if (collectionName === "reviews") {
                 const reviews = mongoose.connection.db.collection("reviews");
+                // Remove retired lyric excerpts from existing reviews without changing their timestamps.
+                await reviews.updateMany(
+                    { annotations: { $exists: true } },
+                    { $unset: { annotations: "" } }
+                );
                 const indexes = await reviews.indexes();
 
                 if (indexes.some(({ name }) => name === "unique_profile_song_review")) {

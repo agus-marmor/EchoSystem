@@ -1,25 +1,5 @@
 import mongoose from "mongoose";
 
-const annotationSchema = new mongoose.Schema(
-    {
-        excerpt: {
-            type: String,
-            required: true,
-            trim: true,
-            minlength: 1,
-            maxlength: 300,
-        },
-        text: {
-            type: String,
-            required: true,
-            trim: true,
-            minlength: 1,
-            maxlength: 1000,
-        },
-    },
-    { _id: false }
-);
-
 const reviewSchema = new mongoose.Schema(
     {
         profileId: {
@@ -51,15 +31,6 @@ const reviewSchema = new mongoose.Schema(
             trim: true,
             minlength: 1,
             maxlength: 5000,
-        },
-        annotations: {
-            type: [annotationSchema],
-            default: [],
-            validate: {
-                validator: (annotations) =>
-                    Array.isArray(annotations) && annotations.length <= 10,
-                message: "A review can contain up to 10 lyric annotations.",
-            },
         },
     },
     {
