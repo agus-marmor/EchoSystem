@@ -279,7 +279,7 @@ router.get("/:reviewId", async (req, res, next) => {
 // GET /api/reviews?profileId=...&page=1&limit=10
 router.get("/", async (req, res, next) => {
   try {
-    const allowedQueryFields = ["songId", "profileId", "page", "limit"];
+    const allowedQueryFields = ["songId", "profileId", "page", "limit", "provider", "trackId"];
 
     if (
       Object.keys(req.query).some(
@@ -291,18 +291,32 @@ router.get("/", async (req, res, next) => {
       });
     }
 
-    const { songId, profileId } = req.query;
+    const { songId, profileId, provider, trackId } = req.query;
+    const byProviderTrack = provider !== undefined || trackId !== undefined;
 
-    if ((songId === undefined) === (profileId === undefined)) {
+    const filterCount = [songId !== undefined, profileId !== undefined, byProviderTrack]
+      .filter(Boolean).length;
+
+    if (filterCount !== 1) {
       return res.status(400).json({
-        error: "Provide exactly one of songId or profileId",
+        error: "Provide exactly one of songId, profileId, or provider and trackId",
       });
     }
 
-    const field = songId !== undefined ? "songId" : "profileId";
+    const field = profileId !== undefined ? "profileId" : "songId";
     const id = req.query[field];
 
-    if (typeof id !== "string" || !/^[a-fA-F0-9]{24}$/.test(id)) {
+    if (byProviderTrack) {
+      if (
+        provider !== "deezer" ||
+        typeof trackId !== "string" ||
+        !/^[1-9]\d*$/.test(trackId)
+      ) {
+        return res.status(400).json({
+          error: "Provide provider=deezer and a valid trackId",
+        });
+      }
+    } else if (typeof id !== "string" || !/^[a-fA-F0-9]{24}$/.test(id)) {
       return res.status(400).json({
         error: `Invalid ${field}`,
       });
@@ -336,9 +350,30 @@ router.get("/", async (req, res, next) => {
       });
     }
 
-    const filter = {
-      [field]: new mongoose.Types.ObjectId(id),
-    };
+    let reviewTargetId;
+    // If filtering by provider and track ID, find the corresponding song first.
+    if (byProviderTrack) {
+      const song = await Song.findOne({
+        provider,
+        providerTrackId: trackId,
+      }).select("_id").lean();
+
+      if (!song) {
+        return res.status(200).json({
+          reviews: [],
+          page,
+          pageSize: limit,
+          total: 0,
+          hasMore: false,
+        });
+      }
+
+      reviewTargetId = song._id;
+    } else {
+      reviewTargetId = new mongoose.Types.ObjectId(id);
+    }
+
+    const filter = { [field]: reviewTargetId };
 
     // The _id sort breaks timestamp ties and matches the listing indexes.
     const [reviews, total] = await Promise.all([

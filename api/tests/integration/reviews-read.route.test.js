@@ -1,17 +1,13 @@
-import {
-  beforeAll,
-  afterAll,
-  beforeEach,
-  afterEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { beforeAll, afterAll, beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
 import mongoose from "mongoose";
 import ReviewComment from "../../models/review-comment.js";
+import Song from "../../models/song.js";
+import reviewRouter from "../../routes/reviews.js";
+import { requireSession } from "../../middleware/require-session.js";
+import Review from "../../models/review.js";
+import Profile from "../../models/profile.js";
 
 // Public reads must work even when authentication would reject the request.
 vi.mock("../../middleware/require-session.js", () => ({
@@ -20,10 +16,6 @@ vi.mock("../../middleware/require-session.js", () => ({
   }),
 }));
 
-import reviewRouter from "../../routes/reviews.js";
-import { requireSession } from "../../middleware/require-session.js";
-import Review from "../../models/review.js";
-import Profile from "../../models/profile.js";
 
 const app = express();
 app.use(express.json());
@@ -243,6 +235,56 @@ describe("GET /api/reviews", () => {
     expect(response.body.reviews[0]).not.toHaveProperty("__v");
   });
 
+  it("returns an empty page without saving an unreviewed Deezer track", async () => {
+    const trackId = BigInt(`0x${reviewId.toHexString()}`).toString();
+    const songFilter = { provider: "deezer", providerTrackId: trackId };
+
+    const response = await request(app)
+      .get("/api/reviews")
+      .query({ provider: "deezer", trackId, page: 2, limit: 5 });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      reviews: [],
+      page: 2,
+      pageSize: 5,
+      total: 0,
+      hasMore: false,
+    });
+    expect(await Song.exists(songFilter)).toBeNull();
+  });
+
+  it("returns reviews for a saved Deezer track", async () => {
+    const trackId = BigInt(`0x${reviewId.toHexString()}`).toString();
+
+    try {
+      await Song.create({
+        _id: review.songId,
+        provider: "deezer",
+        providerTrackId: trackId,
+        title: "Test track",
+        artist: { providerArtistId: "1", name: "Test artist" },
+        release: { providerReleaseId: "2", title: "Test release" },
+        durationSeconds: 180,
+        explicit: false,
+        externalUrl: `https://www.deezer.com/track/${trackId}`,
+        metadataFetchedAt: new Date(),
+      });
+
+      const response = await request(app)
+        .get("/api/reviews")
+        .query({ provider: "deezer", trackId });
+
+      expect(response.status).toBe(200);
+      expect(response.body.total).toBe(1);
+      expect(response.body.reviews.map(({ _id }) => _id)).toEqual([
+        reviewId.toString(),
+      ]);
+    } finally {
+      await Song.deleteOne({ _id: review.songId });
+    }
+  });
+
   it("filters by profile and excludes other authors", async () => {
     await createExtraReview({
       profileId: new mongoose.Types.ObjectId(),
@@ -351,6 +393,15 @@ describe("GET /api/reviews", () => {
     ["limit above maximum", "limit=26"],
     ["repeated page", "page=1&page=2"],
     ["unknown parameter", "unexpected=value"],
+    ["missing provider", "trackId=123"],
+    ["missing track ID", "provider=deezer"],
+    ["unsupported provider", "provider=spotify&trackId=123"],
+    ["invalid track ID", "provider=deezer&trackId=abc"],
+    ["repeated track ID", "provider=deezer&trackId=123&trackId=456"],
+    [
+      "mixed song and provider filters",
+      "songId=000000000000000000000101&provider=deezer&trackId=123",
+    ],
   ])("rejects %s", async (description, query) => {
     const filter =
       description === "no filter" ||

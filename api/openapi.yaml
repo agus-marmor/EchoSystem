@@ -20,7 +20,8 @@ tags:
   - name: Profile
     description: Current account and profile settings.
   - name: Authentication
-    description: Better Auth operations used by EchoSystem clients and browser flows. See the Better Auth
+    description:
+      Better Auth operations used by EchoSystem clients and browser flows. See the Better Auth
       documentation for SDK behavior and additional endpoints.
 
 paths:
@@ -118,11 +119,12 @@ paths:
   /api/reviews:
     get:
       operationId: listReviews
-      summary: List reviews by song or profile
+      summary: List reviews by song, profile, or Deezer track
       description: >
-        Provide exactly one of songId or profileId. Results are ordered newest
-        first by createdAt, then by _id descending. No matches returns an empty
-        reviews array.
+        Provide exactly one filter: songId, profileId, or the pair provider
+        and trackId. Results are ordered newest first by createdAt, then by
+        _id descending. A valid Deezer track with no saved song returns an
+        empty page without creating a song record.
       tags: [Reviews]
       security: []
       parameters:
@@ -136,6 +138,18 @@ paths:
           description: Internal profile ID. Omit when filtering by songId.
           schema:
             $ref: "#/components/schemas/ObjectId"
+        - name: provider
+          in: query
+          description: Required when using trackId. Omit when using an internal ID.
+          schema:
+            type: string
+            enum: [deezer]
+        - name: trackId
+          in: query
+          description: Deezer track ID from music search. Required when using provider.
+          schema:
+            type: string
+            pattern: "^[1-9][0-9]*$"
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -484,10 +498,10 @@ paths:
       operationId: getHealth
       summary: Check API and database health
       tags:
-      - System
+        - System
       security: []
       responses:
-        '200':
+        "200":
           description: API and database are available.
           content:
             application/json:
@@ -497,15 +511,15 @@ paths:
                   status:
                     type: string
                     enum:
-                    - ok
+                      - ok
                   database:
                     type: string
                     enum:
-                    - connected
+                      - connected
                 required:
-                - status
-                - database
-        '503':
+                  - status
+                  - database
+        "503":
           description: The database is disconnected.
           content:
             application/json:
@@ -515,24 +529,24 @@ paths:
                   status:
                     type: string
                     enum:
-                    - unavailable
+                      - unavailable
                   database:
                     type: string
                     enum:
-                    - disconnected
+                      - disconnected
                 required:
-                - status
-                - database
+                  - status
+                  - database
   /api/me:
     get:
       operationId: getCurrentUser
       summary: Get the signed-in user
       tags:
-      - Profile
+        - Profile
       security:
-      - SessionCookie: []
+        - SessionCookie: []
       responses:
-        '200':
+        "200":
           description: Current account details.
           content:
             application/json:
@@ -540,16 +554,16 @@ paths:
                 type: object
                 properties:
                   user:
-                    $ref: '#/components/schemas/CurrentUser'
+                    $ref: "#/components/schemas/CurrentUser"
                 required:
-                - user
-        '401':
+                  - user
+        "401":
           description: Sign-in required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '500':
+                $ref: "#/components/schemas/ApiError"
+        "500":
           description: Unexpected server error.
   /api/me/account-deletion/request:
     post:
@@ -560,17 +574,17 @@ paths:
       security:
         - SessionCookie: []
       responses:
-        '202':
+        "202":
           description: Confirmation email sent.
-        '401':
+        "401":
           description: Sign-in required.
-        '403':
+        "403":
           description: Recent sign-in and verified email required, or origin rejected.
-        '404':
+        "404":
           description: Account deletion is disabled.
-        '429':
+        "429":
           description: Another confirmation email was requested within the last minute.
-        '503':
+        "503":
           description: Email delivery failed.
   /api/me/account-deletion/confirm:
     post:
@@ -590,32 +604,32 @@ paths:
               properties:
                 token:
                   type: string
-                  pattern: '^[A-Za-z0-9_-]{43}$'
+                  pattern: "^[A-Za-z0-9_-]{43}$"
                 confirm:
                   const: true
       responses:
-        '204':
+        "204":
           description: Account deleted and session cookie expired.
-        '400':
+        "400":
           description: Invalid confirmation or expired token.
-        '401':
+        "401":
           description: Sign-in required.
-        '403':
+        "403":
           description: Recent sign-in and verified email required, or origin rejected.
-        '404':
+        "404":
           description: Account deletion is disabled.
-        '500':
+        "500":
           description: Unexpected server error.
   /api/profile/me:
     get:
       operationId: getMyProfile
       summary: Get your profile
       tags:
-      - Profile
+        - Profile
       security:
-      - SessionCookie: []
+        - SessionCookie: []
       responses:
-        '200':
+        "200":
           description: Current profile.
           content:
             application/json:
@@ -623,30 +637,30 @@ paths:
                 type: object
                 properties:
                   profile:
-                    $ref: '#/components/schemas/Profile'
+                    $ref: "#/components/schemas/Profile"
                 required:
-                - profile
-        '401':
+                  - profile
+        "401":
           description: Sign-in required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '404':
+                $ref: "#/components/schemas/ApiError"
+        "404":
           description: Profile not created yet.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '500':
+                $ref: "#/components/schemas/ApiError"
+        "500":
           description: Unexpected server error.
     patch:
       operationId: updateMyProfile
       summary: Update your profile
       tags:
-      - Profile
+        - Profile
       security:
-      - SessionCookie: []
+        - SessionCookie: []
       requestBody:
         required: true
         content:
@@ -656,7 +670,8 @@ paths:
               properties:
                 username:
                   type: string
-                  description: Trimmed and lowercased. The resulting username must contain 3–30 lowercase
+                  description:
+                    Trimmed and lowercased. The resulting username must contain 3–30 lowercase
                     letters, digits, or underscores.
                 displayName:
                   type: string
@@ -666,7 +681,8 @@ paths:
                   maxLength: 500
                 avatarUrl:
                   type: string
-                  description: HTTP or HTTPS URL without credentials, or an empty string. Maximum 2048 characters
+                  description:
+                    HTTP or HTTPS URL without credentials, or an empty string. Maximum 2048 characters
                     after trimming.
                 favoriteGenres:
                   type: array
@@ -677,7 +693,7 @@ paths:
               additionalProperties: false
               minProperties: 1
       responses:
-        '200':
+        "200":
           description: Updated profile.
           content:
             application/json:
@@ -685,49 +701,49 @@ paths:
                 type: object
                 properties:
                   profile:
-                    $ref: '#/components/schemas/Profile'
+                    $ref: "#/components/schemas/Profile"
                 required:
-                - profile
-        '400':
+                  - profile
+        "400":
           description: Invalid fields or values.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '401':
+                $ref: "#/components/schemas/ApiError"
+        "401":
           description: Sign-in required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '403':
+                $ref: "#/components/schemas/ApiError"
+        "403":
           description: Verified email required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '404':
+                $ref: "#/components/schemas/ApiError"
+        "404":
           description: Profile not found.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '409':
+                $ref: "#/components/schemas/ApiError"
+        "409":
           description: Username already taken.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '500':
+                $ref: "#/components/schemas/ApiError"
+        "500":
           description: Unexpected server error.
   /api/profile:
     post:
       operationId: createLegacyProfile
       summary: Create a profile manually
       tags:
-      - Profile
+        - Profile
       security:
-      - SessionCookie: []
+        - SessionCookie: []
       requestBody:
         required: true
         content:
@@ -737,16 +753,17 @@ paths:
               properties:
                 username:
                   type: string
-                  description: Trimmed and lowercased. The resulting username must contain 3-30 lowercase
+                  description:
+                    Trimmed and lowercased. The resulting username must contain 3-30 lowercase
                     letters, digits, or underscores.
                 displayName:
                   type: string
                   description: 1–80 characters after trimming.
               required:
-              - username
-              - displayName
+                - username
+                - displayName
       responses:
-        '201':
+        "201":
           description: Created profile.
           content:
             application/json:
@@ -754,34 +771,34 @@ paths:
                 type: object
                 properties:
                   profile:
-                    $ref: '#/components/schemas/Profile'
+                    $ref: "#/components/schemas/Profile"
                 required:
-                - profile
-        '400':
+                  - profile
+        "400":
           description: Invalid username or display name.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '401':
+                $ref: "#/components/schemas/ApiError"
+        "401":
           description: Sign-in required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '403':
+                $ref: "#/components/schemas/ApiError"
+        "403":
           description: Verified email required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '409':
+                $ref: "#/components/schemas/ApiError"
+        "409":
           description: The username is taken or a profile already exists.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiError'
-        '500':
+                $ref: "#/components/schemas/ApiError"
+        "500":
           description: Unexpected server error.
       deprecated: true
       description: Profiles are created automatically for current clients.
@@ -790,10 +807,10 @@ paths:
       operationId: getAuthHealth
       summary: Check authentication service health
       tags:
-      - Authentication
+        - Authentication
       security: []
       responses:
-        '200':
+        "200":
           description: Authentication service is available.
           content:
             application/json:
@@ -803,15 +820,15 @@ paths:
                   ok:
                     type: boolean
                 required:
-                - ok
-        '500':
+                  - ok
+        "500":
           description: Unexpected server error.
   /api/auth/sign-up/email:
     post:
       operationId: signUpWithEmail
       summary: Register with email and password
       tags:
-      - Authentication
+        - Authentication
       security: []
       requestBody:
         required: true
@@ -834,11 +851,11 @@ paths:
                 image:
                   type: string
               required:
-              - name
-              - email
-              - password
+                - name
+                - email
+                - password
       responses:
-        '200':
+        "200":
           description: Generic registration response. Existing addresses may receive a synthetic user response.
           content:
             application/json:
@@ -846,44 +863,44 @@ paths:
                 type: object
                 properties:
                   token:
-                    type: 'null'
+                    type: "null"
                   user:
-                    $ref: '#/components/schemas/AuthUser'
+                    $ref: "#/components/schemas/AuthUser"
                 required:
-                - token
-                - user
-        '400':
+                  - token
+                  - user
+        "400":
           description: Invalid request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '403':
+                $ref: "#/components/schemas/BetterAuthError"
+        "403":
           description: Authentication policy or origin check rejected the request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '422':
+                $ref: "#/components/schemas/BetterAuthError"
+        "422":
           description: The account could not be created.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '429':
+                $ref: "#/components/schemas/BetterAuthError"
+        "429":
           description: Too many requests.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '500':
+                $ref: "#/components/schemas/BetterAuthError"
+        "500":
           description: Unexpected server error.
   /api/auth/sign-in/email:
     post:
       operationId: signInWithEmail
       summary: Sign in with email and password
       tags:
-      - Authentication
+        - Authentication
       security: []
       requestBody:
         required: true
@@ -904,10 +921,10 @@ paths:
                 rememberMe:
                   type: boolean
               required:
-              - email
-              - password
+                - email
+                - password
       responses:
-        '200':
+        "200":
           description: Session issued. The response sets a session cookie.
           content:
             application/json:
@@ -917,51 +934,51 @@ paths:
                   token:
                     type: string
                   user:
-                    $ref: '#/components/schemas/AuthUser'
+                    $ref: "#/components/schemas/AuthUser"
                   redirect:
                     type: boolean
                   url:
                     type: string
                 required:
-                - token
-                - user
-        '400':
+                  - token
+                  - user
+        "400":
           description: Invalid request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '401':
+                $ref: "#/components/schemas/BetterAuthError"
+        "401":
           description: Invalid email or password.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '403':
+                $ref: "#/components/schemas/BetterAuthError"
+        "403":
           description: Authentication policy or origin check rejected the request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '429':
+                $ref: "#/components/schemas/BetterAuthError"
+        "429":
           description: Too many requests.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '500':
+                $ref: "#/components/schemas/BetterAuthError"
+        "500":
           description: Unexpected server error.
   /api/auth/sign-out:
     post:
       operationId: signOut
       summary: End the current session
       tags:
-      - Authentication
+        - Authentication
       security:
-      - {}
-      - SessionCookie: []
+        - {}
+        - SessionCookie: []
       responses:
-        '200':
+        "200":
           description: Session cleared.
           content:
             application/json:
@@ -971,65 +988,65 @@ paths:
                   success:
                     type: boolean
                 required:
-                - success
-        '400':
+                  - success
+        "400":
           description: Invalid request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '403':
+                $ref: "#/components/schemas/BetterAuthError"
+        "403":
           description: Authentication policy or origin check rejected the request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '429':
+                $ref: "#/components/schemas/BetterAuthError"
+        "429":
           description: Too many requests.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '500':
+                $ref: "#/components/schemas/BetterAuthError"
+        "500":
           description: Unexpected server error.
   /api/auth/get-session:
     get:
       operationId: getAuthSession
       summary: Get the current session
       tags:
-      - Authentication
+        - Authentication
       security:
-      - {}
-      - SessionCookie: []
+        - {}
+        - SessionCookie: []
       responses:
-        '200':
+        "200":
           description: Session and user, or null if signed out.
           content:
             application/json:
               schema:
                 anyOf:
-                - type: object
-                  properties:
-                    session:
-                      type: object
-                      description: Better Auth session metadata.
-                    user:
-                      $ref: '#/components/schemas/AuthUser'
-                  required:
-                  - session
-                  - user
-                - type: 'null'
-        '500':
+                  - type: object
+                    properties:
+                      session:
+                        type: object
+                        description: Better Auth session metadata.
+                      user:
+                        $ref: "#/components/schemas/AuthUser"
+                    required:
+                      - session
+                      - user
+                  - type: "null"
+        "500":
           description: Unexpected server error.
   /api/auth/send-verification-email:
     post:
       operationId: sendVerificationEmail
       summary: Request a verification email
       tags:
-      - Authentication
+        - Authentication
       security:
-      - {}
-      - SessionCookie: []
+        - {}
+        - SessionCookie: []
       requestBody:
         required: true
         content:
@@ -1044,9 +1061,9 @@ paths:
                   type: string
                   description: Trusted callback or redirect URL.
               required:
-              - email
+                - email
       responses:
-        '200':
+        "200":
           description: Request completed.
           content:
             application/json:
@@ -1056,42 +1073,42 @@ paths:
                   status:
                     type: boolean
                 required:
-                - status
-        '400':
+                  - status
+        "400":
           description: Invalid request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '401':
+                $ref: "#/components/schemas/BetterAuthError"
+        "401":
           description: The request is incompatible with the current session.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '403':
+                $ref: "#/components/schemas/BetterAuthError"
+        "403":
           description: Authentication policy or origin check rejected the request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '429':
+                $ref: "#/components/schemas/BetterAuthError"
+        "429":
           description: Too many requests.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '500':
+                $ref: "#/components/schemas/BetterAuthError"
+        "500":
           description: Unexpected server error.
   /api/auth/verify-email:
     get:
       operationId: verifyEmail
       summary: Follow an email verification link
       tags:
-      - Authentication
+        - Authentication
       security: []
       responses:
-        '200':
+        "200":
           description: Email verification completed without a redirect.
           content:
             application/json:
@@ -1102,48 +1119,48 @@ paths:
                     type: boolean
                   user:
                     anyOf:
-                    - $ref: '#/components/schemas/AuthUser'
-                    - type: 'null'
-        '302':
+                      - $ref: "#/components/schemas/AuthUser"
+                      - type: "null"
+        "302":
           description: Redirect to the callback URL.
-        '400':
+        "400":
           description: Invalid or expired token.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '401':
+                $ref: "#/components/schemas/BetterAuthError"
+        "401":
           description: Verification request rejected.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '403':
+                $ref: "#/components/schemas/BetterAuthError"
+        "403":
           description: Untrusted callback URL.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '500':
+                $ref: "#/components/schemas/BetterAuthError"
+        "500":
           description: Unexpected server error.
       parameters:
-      - name: token
-        in: query
-        required: true
-        schema:
-          type: string
-      - name: callbackURL
-        in: query
-        required: false
-        schema:
-          type: string
-          description: Trusted callback or redirect URL.
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: callbackURL
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Trusted callback or redirect URL.
   /api/auth/request-password-reset:
     post:
       operationId: requestPasswordReset
       summary: Request a password reset email
       tags:
-      - Authentication
+        - Authentication
       security: []
       requestBody:
         required: true
@@ -1159,9 +1176,9 @@ paths:
                   type: string
                   description: Trusted callback or redirect URL.
               required:
-              - email
+                - email
       responses:
-        '200':
+        "200":
           description: Generic response regardless of account existence.
           content:
             application/json:
@@ -1173,69 +1190,69 @@ paths:
                   message:
                     type: string
                 required:
-                - status
-        '400':
+                  - status
+        "400":
           description: Invalid request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '403':
+                $ref: "#/components/schemas/BetterAuthError"
+        "403":
           description: Authentication policy or origin check rejected the request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '429':
+                $ref: "#/components/schemas/BetterAuthError"
+        "429":
           description: Too many requests.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '500':
+                $ref: "#/components/schemas/BetterAuthError"
+        "500":
           description: Unexpected server error.
   /api/auth/reset-password/{token}:
     get:
       operationId: followPasswordResetLink
       summary: Follow a password reset link
       tags:
-      - Authentication
+        - Authentication
       security: []
       responses:
-        '302':
+        "302":
           description: Redirect to the reset page with a token or error in the query string.
-        '400':
+        "400":
           description: Invalid reset request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '403':
+                $ref: "#/components/schemas/BetterAuthError"
+        "403":
           description: Untrusted callback URL.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '500':
+                $ref: "#/components/schemas/BetterAuthError"
+        "500":
           description: Unexpected server error.
       parameters:
-      - name: token
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: callbackURL
-        in: query
-        required: false
-        schema:
-          type: string
-          description: Trusted callback or redirect URL.
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: callbackURL
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Trusted callback or redirect URL.
   /api/auth/reset-password:
     post:
       operationId: resetPassword
       summary: Set a new password
       tags:
-      - Authentication
+        - Authentication
       security: []
       requestBody:
         required: true
@@ -1250,10 +1267,10 @@ paths:
                 token:
                   type: string
               required:
-              - newPassword
-              - token
+                - newPassword
+                - token
       responses:
-        '200':
+        "200":
           description: Request completed.
           content:
             application/json:
@@ -1263,26 +1280,26 @@ paths:
                   status:
                     type: boolean
                 required:
-                - status
-        '400':
+                  - status
+        "400":
           description: Invalid request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '403':
+                $ref: "#/components/schemas/BetterAuthError"
+        "403":
           description: Authentication policy or origin check rejected the request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '429':
+                $ref: "#/components/schemas/BetterAuthError"
+        "429":
           description: Too many requests.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '500':
+                $ref: "#/components/schemas/BetterAuthError"
+        "500":
           description: Unexpected server error.
       description: Supply the token from the reset page URL. A successful reset revokes existing sessions.
   /api/auth/sign-in/social:
@@ -1290,7 +1307,7 @@ paths:
       operationId: startGoogleSignIn
       summary: Start Google sign-in
       tags:
-      - Authentication
+        - Authentication
       security: []
       requestBody:
         required: true
@@ -1302,7 +1319,7 @@ paths:
                 provider:
                   type: string
                   enum:
-                  - google
+                    - google
                 callbackURL:
                   type: string
                   description: Trusted callback or redirect URL.
@@ -1315,9 +1332,9 @@ paths:
                 disableRedirect:
                   type: boolean
               required:
-              - provider
+                - provider
       responses:
-        '200':
+        "200":
           description: OAuth authorization URL.
           content:
             application/json:
@@ -1329,72 +1346,74 @@ paths:
                   redirect:
                     type: boolean
                 required:
-                - url
-                - redirect
-        '400':
+                  - url
+                  - redirect
+        "400":
           description: Invalid request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '403':
+                $ref: "#/components/schemas/BetterAuthError"
+        "403":
           description: Authentication policy or origin check rejected the request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '404':
+                $ref: "#/components/schemas/BetterAuthError"
+        "404":
           description: Google sign-in is unavailable.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '429':
+                $ref: "#/components/schemas/BetterAuthError"
+        "429":
           description: Too many requests.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '500':
+                $ref: "#/components/schemas/BetterAuthError"
+        "500":
           description: Unexpected server error.
-      description: The Better Auth client navigates to the authorization URL. Google must be configured
+      description:
+        The Better Auth client navigates to the authorization URL. Google must be configured
         on the API.
   /api/auth/callback/google:
     get:
       operationId: completeGoogleSignIn
       summary: Complete Google sign-in
       tags:
-      - Authentication
+        - Authentication
       security: []
       responses:
-        '302':
+        "302":
           description: Redirect to the frontend after Google sign-in or an OAuth error.
-        '400':
+        "400":
           description: Invalid OAuth callback.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BetterAuthError'
-        '500':
+                $ref: "#/components/schemas/BetterAuthError"
+        "500":
           description: Unexpected server error.
-      description: Browser callback invoked by Google during OAuth. Start the flow with the social sign-in
+      description:
+        Browser callback invoked by Google during OAuth. Start the flow with the social sign-in
         endpoint.
       parameters:
-      - name: code
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: state
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: error
-        in: query
-        required: false
-        schema:
-          type: string
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
 
 components:
   schemas:
@@ -1411,20 +1430,21 @@ components:
         emailVerified:
           type: boolean
       required:
-      - id
-      - name
-      - email
-      - emailVerified
+        - id
+        - name
+        - email
+        - emailVerified
     Profile:
       type: object
       properties:
         _id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         userId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         username:
           type: string
-          description: Trimmed and lowercased. The resulting username must contain 3–30 lowercase letters,
+          description:
+            Trimmed and lowercased. The resulting username must contain 3–30 lowercase letters,
             digits, or underscores.
         displayName:
           type: string
@@ -1434,7 +1454,8 @@ components:
           maxLength: 500
         avatarUrl:
           type: string
-          description: HTTP or HTTPS URL without credentials, or an empty string. Maximum 2048 characters
+          description:
+            HTTP or HTTPS URL without credentials, or an empty string. Maximum 2048 characters
             after trimming.
         favoriteGenres:
           type: array
@@ -1451,42 +1472,42 @@ components:
         __v:
           type: integer
       required:
-      - _id
-      - userId
-      - username
-      - displayName
-      - createdAt
-      - updatedAt
+        - _id
+        - userId
+        - username
+        - displayName
+        - createdAt
+        - updatedAt
     AuthUser:
       allOf:
-      - type: object
-        properties:
-          id:
-            type: string
-          name:
-            type: string
-          email:
-            type: string
-            format: email
-          emailVerified:
-            type: boolean
-        required:
-        - id
-        - name
-        - email
-        - emailVerified
-      - type: object
-        properties:
-          image:
-            anyOf:
-            - type: string
-            - type: 'null'
-          createdAt:
-            type: string
-            format: date-time
-          updatedAt:
-            type: string
-            format: date-time
+        - type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+              format: email
+            emailVerified:
+              type: boolean
+          required:
+            - id
+            - name
+            - email
+            - emailVerified
+        - type: object
+          properties:
+            image:
+              anyOf:
+                - type: string
+                - type: "null"
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
     BetterAuthError:
       type: object
       properties:
@@ -1593,16 +1614,7 @@ components:
 
     Review:
       type: object
-      required:
-        [
-          _id,
-          profileId,
-          songId,
-          rating,
-          text,
-          createdAt,
-          updatedAt,
-        ]
+      required: [_id, profileId, songId, rating, text, createdAt, updatedAt]
       properties:
         _id:
           $ref: "#/components/schemas/ObjectId"
@@ -1675,19 +1687,19 @@ components:
       required: [_id, reviewId, profileId, text, createdAt, updatedAt, author]
       properties:
         _id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         reviewId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         profileId:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: "#/components/schemas/ObjectId"
         text: { type: string, minLength: 1, maxLength: 2000 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         author:
           description: Public author details. May be null in listings if the profile is missing.
           oneOf:
-            - $ref: '#/components/schemas/PublicAuthor'
-            - type: 'null'
+            - $ref: "#/components/schemas/PublicAuthor"
+            - type: "null"
 
     ReviewCommentPage:
       type: object
@@ -1696,7 +1708,7 @@ components:
         comments:
           type: array
           items:
-            $ref: '#/components/schemas/ReviewComment'
+            $ref: "#/components/schemas/ReviewComment"
         page: { type: integer, minimum: 1, maximum: 1000 }
         pageSize: { type: integer, minimum: 1, maximum: 25 }
         total: { type: integer, minimum: 0 }

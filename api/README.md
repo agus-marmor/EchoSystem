@@ -158,7 +158,7 @@ Do not log or commit returned session tokens.
 | PATCH | `/api/profile/me` | Update the authenticated user's profile |
 | GET	| `/api/music/search` |	Search Deezer tracks with pagination
 | POST | `/api/reviews` | Create a review for a Deezer track (authentication required) |
-| GET | `/api/reviews` | List reviews by song or profile |
+| GET | `/api/reviews` | List reviews by song, profile, or Deezer track |
 | GET | `/api/reviews/:reviewId` | Retrieve a review with public author information |
 | PATCH | `/api/reviews/:reviewId` | Update an owned review |
 | DELETE | `/api/reviews/:reviewId` | Delete an owned review and its likes and comments |
@@ -335,14 +335,15 @@ Optional pagination:
 - `page`: integer from 1–1000; default 1.
 - `limit`: integer from 1–25; default 10.
 
-Listings return `reviews`, `page`, `pageSize`, `total`, and `hasMore`.
-Results sort by createdAt descending, then _id descending.
-No matches return an empty array with HTTP 200.
+Provide exactly one filter: `songId`, `profileId`, or `provider=deezer` together with `trackId`. If the Deezer track
+has no saved song record, the API returns HTTP 200 with an empty review page. This lookup does not create a song
+record.
 
 Examples:
 
 GET /api/reviews?songId=000000000000000000000101&page=1&limit=10
 GET /api/reviews?profileId=000000000000000000000102
+GET /api/reviews?provider=deezer&trackId=123456789
 
 ### Update a review
 
