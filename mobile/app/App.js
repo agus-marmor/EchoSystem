@@ -21,6 +21,7 @@ import "./global.css";
 import ProfileScreen from "./ProfileScreen";
 import FriendsScreen from "./FriendsScreen";
 import LoginScreen from "./LoginScreen";
+import MusicScreen from "./MusicScreen";
 import { authClient } from "./auth-client";
 
 const COVER = require("./assets/roloepana.jpg");
@@ -93,7 +94,9 @@ function Header({ screen, onNavigate, user }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Search"
+        accessibilityState={{ selected: screen === "search" }}
         style={styles.searchBar}
+        onPress={() => onNavigate("search")}
       >
         <View style={styles.searchCircle} />
       </Pressable>
@@ -193,14 +196,22 @@ function ReviewCard({ review }) {
 
 function SignedInScreens({ user, onEndSession }) {
   const [screen, setScreen] = React.useState("profile");
+  const [profile, setProfile] = React.useState(null);
+  const headerUser = profile
+    ? { name: profile.displayName || user.name, image: profile.avatarUrl }
+    : user;
 
   return (
     <>
-      <Header screen={screen} onNavigate={setScreen} user={user} />
+      <Header screen={screen} onNavigate={setScreen} user={headerUser} />
 
-      {screen === "profile" && <ProfileScreen onEndSession={onEndSession} />}
+      {screen === "profile" && (
+        <ProfileScreen onEndSession={onEndSession} onProfileChange={setProfile} />
+      )}
 
       {screen === "friends" && <FriendsScreen />}
+
+      {screen === "search" && <MusicScreen />}
 
       {screen === "home" && (
         <ScrollView contentContainerStyle={styles.scrollContent}>

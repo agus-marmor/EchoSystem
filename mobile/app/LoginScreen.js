@@ -10,9 +10,16 @@ import {
   View,
 } from "react-native";
 import { Button, ControlField, Input, Label, TextField } from "heroui-native";
-import { authClient, VERIFICATION_RETURN_URL } from "./auth-client";
+import { isRunningInExpoGo } from "expo";
+import {
+  authClient,
+  GOOGLE_RETURN_URL,
+  PASSWORD_RESET_URL,
+  VERIFICATION_RETURN_URL,
+} from "./auth-client";
 
 const LOGO = require("./assets/echosystem-logo.png");
+const canUseGoogle = (Platform.OS === "ios" || Platform.OS === "android") && !isRunningInExpoGo();
 
 const signupMessage =
   "If this email needs verification, check your inbox and spam folder. Once verified, sign in here.";
@@ -146,6 +153,47 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
         type: "success",
         message: "If this email needs verification, a new link will be sent.",
       });
+    });
+  }
+
+  async function handleResetPassword() {
+    const address = email.trim();
+    if (!address) {
+      showError("Enter your email to request a password reset link.");
+      return;
+    }
+
+    await runRequest("reset", async () => {
+      const { error } = await authClient.requestPasswordReset({
+        email: address,
+        redirectTo: PASSWORD_RESET_URL,
+      });
+
+      if (error) {
+        showError("Could not request a password reset. Please try again.");
+        return;
+      }
+
+      setFeedback({
+        type: "success",
+        message: "If this email has an account, check your inbox for a password reset link.",
+      });
+    });
+  }
+
+  async function handleGoogle() {
+    await runRequest("google", async () => {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: GOOGLE_RETURN_URL,
+      });
+
+      if (error) {
+        showError(error.message || "Could not sign in with Google.");
+        return;
+      }
+
+      await onSignedIn();
     });
   }
 
@@ -301,20 +349,39 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
               </Pressable>
 
               {!isRegistering && (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={handleResend}
-                  disabled={isBusy}
-                  hitSlop={4}
-                >
-                  <Text style={styles.linkText}>
-                    {busyAction === "resend"
-                      ? "Sending..."
-                      : "Resend verification email"}
-                  </Text>
-                </Pressable>
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={handleResend}
+                    disabled={isBusy}
+                    hitSlop={4}
+                  >
+                    <Text style={styles.linkText}>
+                      {busyAction === "resend"
+                        ? "Sending..."
+                        : "Resend verification email"}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={handleResetPassword}
+                    disabled={isBusy}
+                    hitSlop={4}
+                  >
+                    <Text style={styles.linkText}>
+                      {busyAction === "reset" ? "Sending..." : "Forgot your password?"}
+                    </Text>
+                  </Pressable>
+                </>
               )}
             </View>
+            {canUseGoogle && (
+              <Button size="sm" variant="secondary" onPress={handleGoogle} isDisabled={isBusy}>
+                <Button.Label>
+                  {busyAction === "google" ? "Opening Google..." : "Continue with Google"}
+                </Button.Label>
+              </Button>
+            )}
           </View>
         </View>
       </ScrollView>

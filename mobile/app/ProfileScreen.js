@@ -1,23 +1,41 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
-  Linking,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
 import { Avatar, Button } from "heroui-native";
-import { loadAccount, PROFILE_SETTINGS_URL } from "./auth-client";
+import { loadAccount, saveProfile } from "./api-client";
 
-export default function ProfileScreen({ onEndSession }) {
+const fields = [
+  { key: "displayName", label: "Display name", maxLength: 80 },
+  { key: "username", label: "Username", maxLength: 30, autoCapitalize: "none", autoCorrect: false },
+  { key: "bio", label: "Bio", maxLength: 500, multiline: true },
+  { key: "avatarUrl", label: "Avatar URL", maxLength: 2048, keyboardType: "url", autoCapitalize: "none", autoCorrect: false },
+];
+
+const genreOptions = [
+  "Pop", "Rock", "Indie", "Alternative", "Electronic", "Hip-Hop",
+  "R&B", "Jazz", "Classical", "Metal", "Latin", "Folk",
+];
+
+export default function ProfileScreen({ onEndSession, onProfileChange }) {
   const { width } = useWindowDimensions();
   const wide = width >= 700;
   const [account, setAccount] = useState(null);
   const [problem, setProblem] = useState(null);
   const [requestVersion, setRequestVersion] = useState(0);
+  const [draft, setDraft] = useState(null);
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const saveRequest = useRef(null);
+
+  useEffect(() => () => saveRequest.current?.abort(), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -25,7 +43,10 @@ export default function ProfileScreen({ onEndSession }) {
     async function getProfile() {
       try {
         const result = await loadAccount(controller.signal);
-        if (!controller.signal.aborted) setAccount(result);
+        if (!controller.signal.aborted) {
+          setAccount(result);
+          onProfileChange(result.profile);
+        }
       } catch (error) {
         if (controller.signal.aborted) return;
 
@@ -40,7 +61,7 @@ export default function ProfileScreen({ onEndSession }) {
 
     void getProfile();
     return () => controller.abort();
-  }, [onEndSession, requestVersion]);
+  }, [onEndSession, onProfileChange, requestVersion]);
 
   function retry() {
     setAccount(null);
@@ -48,16 +69,84 @@ export default function ProfileScreen({ onEndSession }) {
     setRequestVersion((version) => version + 1);
   }
 
-  async function openProfileSettings() {
-    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(PROFILE_SETTINGS_URL)) {
-      Alert.alert("Profile Settings", `Open ${PROFILE_SETTINGS_URL} on your computer.`);
+  function editProfile() {
+    setSaveError("");
+    setDraft({
+      displayName: profile.displayName,
+      username: profile.username,
+      bio: profile.bio ?? "",
+      avatarUrl: profile.avatarUrl ?? "",
+      favoriteGenres: profile.favoriteGenres ?? [],
+    });
+  }
+
+  function toggleGenre(genre) {
+    const key = genre.toLowerCase();
+    setDraft((current) => {
+      const selected = current.favoriteGenres;
+      const remaining = selected.filter((value) => value.toLowerCase() !== key);
+
+      if (remaining.length !== selected.length) {
+        return { ...current, favoriteGenres: remaining };
+      }
+      if (selected.length >= 10) return current;
+
+      return { ...current, favoriteGenres: [...selected, genre] };
+    });
+  }
+
+  async function handleSave() {
+    if (saveRequest.current) return;
+
+    const changes = {};
+    for (const { key } of fields) {
+      if (draft[key] !== (profile[key] ?? "")) changes[key] = draft[key];
+    }
+    if (
+      draft.favoriteGenres.length !== genres.length ||
+      draft.favoriteGenres.some((genre, index) => genre !== genres[index])
+    ) {
+      changes.favoriteGenres = draft.favoriteGenres;
+    }
+    if (Object.keys(changes).length === 0) {
+      setDraft(null);
       return;
     }
 
+    const controller = new AbortController();
+    saveRequest.current = controller;
+    setSaving(true);
+    setSaveError("");
+
     try {
-      await Linking.openURL(PROFILE_SETTINGS_URL);
-    } catch {
-      Alert.alert("Could not open Profile Settings", "Try again later.");
+      const result = await saveProfile(changes, controller.signal);
+      if (controller.signal.aborted) return;
+
+      setAccount((current) => ({ ...current, profile: result.profile }));
+      onProfileChange(result.profile);
+      setDraft(null);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+
+      if (error.status === 401) {
+        void onEndSession(true);
+        return;
+      }
+      if (error.status === 404) {
+        setAccount((current) => ({ ...current, profile: null }));
+        onProfileChange(null);
+        setDraft(null);
+        return;
+      }
+
+      setSaveError(
+        error.status >= 400 && error.status < 500
+          ? error.message
+          : "Could not save your profile. Please try again.",
+      );
+    } finally {
+      saveRequest.current = null;
+      if (!controller.signal.aborted) setSaving(false);
     }
   }
 
@@ -65,6 +154,13 @@ export default function ProfileScreen({ onEndSession }) {
   const profile = account?.profile;
   const displayName = profile?.displayName || user?.name || "";
   const genres = profile?.favoriteGenres ?? [];
+  const selectedGenres = draft?.favoriteGenres ?? [];
+  const selectedKeys = new Set(selectedGenres.map((genre) => genre.toLowerCase()));
+  const currentGenreKeys = new Set(genres.map((genre) => genre.toLowerCase()));
+  const genreChoices = [
+    ...genres,
+    ...genreOptions.filter((genre) => !currentGenreKeys.has(genre.toLowerCase())),
+  ];
   const loading = !account && !problem;
   const message =
     problem || (account && !profile
@@ -72,7 +168,11 @@ export default function ProfileScreen({ onEndSession }) {
       : null);
 
   return (
-    <ScrollView contentContainerStyle={styles.scrollContent}>
+    <ScrollView
+      automaticallyAdjustKeyboardInsets
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={[styles.layout, wide && styles.layoutWide]}>
         <View style={[styles.profileCard, wide && styles.profileWide]}>
           {loading && (
@@ -111,7 +211,7 @@ export default function ProfileScreen({ onEndSession }) {
                 </View>
               </View>
 
-              {profile.bio ? (
+              {profile.bio && !draft ? (
                 <View style={styles.bioBubble}>
                   <Text style={styles.bodyText}>{profile.bio}</Text>
                 </View>
@@ -121,23 +221,77 @@ export default function ProfileScreen({ onEndSession }) {
             </>
           )}
 
+          {draft && (
+            <View style={styles.editor}>
+              {fields.map(({ key, label, ...inputProps }) => (
+                <View key={key} style={styles.field}>
+                  <Text style={styles.bodyText}>{label}</Text>
+                  <TextInput
+                    {...inputProps}
+                    accessibilityLabel={label}
+                    value={draft[key]}
+                    onChangeText={(value) => setDraft((current) => ({ ...current, [key]: value }))}
+                    editable={!saving}
+                    style={[styles.input, inputProps.multiline && styles.bioInput]}
+                  />
+                </View>
+              ))}
+
+              <Text style={styles.bodyText}>Favorite genres ({selectedGenres.length}/10)</Text>
+              <View style={styles.genreChoices}>
+                {genreChoices.map((genre) => {
+                  const selected = selectedKeys.has(genre.toLowerCase());
+                  const disabled = saving || (!selected && selectedGenres.length >= 10);
+
+                  return (
+                    <Pressable
+                      key={genre}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected, disabled }}
+                      disabled={disabled}
+                      onPress={() => toggleGenre(genre)}
+                      style={[styles.genreChoice, selected && styles.genreSelected]}
+                    >
+                      <Text style={styles.bodyText}>{genre}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {!!saveError && (
+                <Text style={styles.saveError} accessibilityLiveRegion="polite">
+                  {saveError}
+                </Text>
+              )}
+            </View>
+          )}
+
           <View style={styles.actions}>
-            {profile && (
-              <Button size="sm" variant="secondary" onPress={openProfileSettings}>
-                <Button.Label>Profile Settings</Button.Label>
-              </Button>
+            {draft ? (
+              <>
+                <Button size="sm" onPress={handleSave} isDisabled={saving}>
+                  <Button.Label>{saving ? "Saving..." : "Save profile"}</Button.Label>
+                </Button>
+                <Button size="sm" variant="secondary" onPress={() => setDraft(null)} isDisabled={saving}>
+                  <Button.Label>Cancel</Button.Label>
+                </Button>
+              </>
+            ) : (
+              <>
+                {profile && (
+                  <Button size="sm" variant="secondary" onPress={editProfile}>
+                    <Button.Label>Profile Settings</Button.Label>
+                  </Button>
+                )}
+                <Button size="sm" variant="secondary" onPress={() => onEndSession(false)}>
+                  <Button.Label>Sign Out</Button.Label>
+                </Button>
+              </>
             )}
-            <Button
-              size="sm"
-              variant="secondary"
-              onPress={() => onEndSession(false)}
-            >
-              <Button.Label>Sign Out</Button.Label>
-            </Button>
           </View>
         </View>
 
-        {profile && (
+        {profile && !draft && (
           <View style={[styles.genresCard, wide && styles.genresWide]}>
             <Text style={styles.title}>Favorite genres</Text>
             {genres.length ? (
@@ -214,6 +368,43 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingHorizontal: 14,
     paddingVertical: 10,
+  },
+  editor: {
+    gap: 12,
+  },
+  field: {
+    gap: 4,
+  },
+  input: {
+    minHeight: 44,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: "#292637",
+    color: "#ffffff",
+    fontSize: 16,
+  },
+  bioInput: {
+    minHeight: 84,
+    textAlignVertical: "top",
+  },
+  genreChoices: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  genreChoice: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: "#534d69",
+  },
+  genreSelected: {
+    backgroundColor: "#292637",
+  },
+  saveError: {
+    color: "#ffe3e8",
+    fontSize: 14,
   },
   genresCard: {
     backgroundColor: "#807c9f",

@@ -38,6 +38,24 @@ Scan the terminal QR code using the Camera app.
 Each developer uses their own account. CLI login data persists in the
 local mobile_expo_home Docker volume.
 
+## Use the shared API
+
+Expo and the website use the same accounts and profiles when they point to the same Express API. Follow the [API setup](../api/README.md) to start Express, MongoDB, and Mailpit.
+
+For a physical phone, put the Windows PC's LAN IPv4 address in `mobile/app/.env.local`.
+
+```env
+EXPO_PUBLIC_API_URL=http://YOUR_PC_IPV4:5000
+EXPO_PUBLIC_WEB_URL=http://localhost:3000
+```
+
+The phone must be able to open the API's `/health` endpoint. The Metro tunnel delivers the Expo bundle. Open verification and password reset links from Mailpit in the Windows browser when using the local web URL.
+
+- Tap **Search** in the header to search Deezer through Express.
+- Open **Profile Settings** to edit the account's profile.
+- Tap **Forgot your password?** on the sign-in screen to get a link to the existing web reset form.
+- **Continue with Google** appears in native builds outside Expo Go. The build must register `echosystem://`, and Google must be configured on the API with a callback URL the phone can reach. See [Better Auth's Expo guide](https://better-auth.com/docs/integrations/expo) and the [API Google setup](../api/README.md#google-login).
+
 ## Editing
 
 Edit files under mobile/app.
@@ -73,5 +91,5 @@ project volumes, including local MongoDB data.
 
 - [ ] Create basic navigation
 - [ ] Build song and rating screens
-- [ ] Connect to backend API
+- [x] Connect to backend API
 - [ ] Test mobile functionality
