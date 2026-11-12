@@ -205,7 +205,9 @@ export default function App() {
               <Header screen={screen} onNavigate={setScreen} />
             )}
 
-            {screen === "login" && <LoginScreen />}
+            {screen === "login" && (
+  <LoginScreen onBack={() => setScreen("home")} />
+)}
             {screen === "profile" && <ProfileScreen />}
             {screen === "friends" && <FriendsScreen />}
 

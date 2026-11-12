@@ -74,6 +74,9 @@ services:
   # Mobile
   mobile:
     profiles: ["mobile"]
+    env_file:
+      - path: ./mobile/app/.env.local
+        required: false
     build:
       context: ./mobile/app
       dockerfile: Dockerfile.dev
