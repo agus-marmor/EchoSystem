@@ -6,6 +6,8 @@ import {
   StyleSheet,
   Pressable,
   Image,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -19,6 +21,7 @@ import "./global.css";
 import ProfileScreen from "./ProfileScreen";
 import FriendsScreen from "./FriendsScreen";
 import LoginScreen from "./LoginScreen";
+import { authClient } from "./auth-client";
 
 const COVER = require("./assets/roloepana.jpg");
 
@@ -66,7 +69,7 @@ function HeaderButton({ label, symbol, icon, color, active = false, onPress }) {
   );
 }
 
-function Header({ screen, onNavigate }) {
+function Header({ screen, onNavigate, user }) {
   return (
     <View style={styles.header}>
       <HeaderButton
@@ -102,13 +105,10 @@ function Header({ screen, onNavigate }) {
         onPress={() => onNavigate("profile")}
       >
         <Avatar size="sm" alt="Profile picture">
-          <Avatar.Image
-            alt="Small Avatar"
-            source={{
-              uri: "https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/blue.jpg",
-            }}
-          />
-          <Avatar.Fallback>AM</Avatar.Fallback>
+          {user?.image && <Avatar.Image source={{ uri: user.image }} />}
+          <Avatar.Fallback>
+            {user?.name?.trim().charAt(0).toUpperCase() || "?"}
+          </Avatar.Fallback>
         </Avatar>
       </Pressable>
       <Pressable
@@ -193,6 +193,69 @@ function ReviewCard({ review }) {
 
 export default function App() {
   const [screen, setScreen] = React.useState("home");
+  const [loginNotice, setLoginNotice] = React.useState(null);
+  const [isEndingSession, setIsEndingSession] = React.useState(false);
+  const endingSession = React.useRef(false);
+  const { data: session, isPending, error, refetch } = authClient.useSession();
+  const user = isEndingSession ? null : session?.user;
+  const sessionUnavailable = error && error.status !== 401;
+
+  React.useEffect(() => {
+    if (
+      screen === "profile" &&
+      !user &&
+      !isPending &&
+      !sessionUnavailable &&
+      !isEndingSession
+    ) {
+      setScreen("login");
+    }
+  }, [screen, user, isPending, sessionUnavailable, isEndingSession]);
+
+  function goHome() {
+    setLoginNotice(null);
+    setScreen("home");
+  }
+
+  async function handleSignedIn() {
+    await refetch();
+    setLoginNotice(null);
+    setScreen("profile");
+  }
+
+  const handleEndSession = React.useCallback(async (expired) => {
+    if (endingSession.current) return;
+
+    endingSession.current = true;
+    setIsEndingSession(true);
+
+    try {
+      try {
+        const { error: signOutError } = await authClient.signOut();
+        if (signOutError) throw signOutError;
+      } catch {
+        if (!expired) {
+          const cookie = await authClient.getCookie().catch(() => null);
+          if (cookie !== "") {
+            Alert.alert("Could not sign out", "Try signing out again.");
+            return;
+          }
+
+          Alert.alert(
+            "Signed out on this device",
+            "EchoSystem could not confirm sign-out on the server.",
+          );
+        }
+      }
+
+      setLoginNotice(expired ? "Your session ended. Please sign in again." : null);
+      setScreen(expired ? "login" : "home");
+      void refetch();
+    } finally {
+      endingSession.current = false;
+      setIsEndingSession(false);
+    }
+  }, [refetch]);
 
   return (
     <GestureHandlerRootView style={styles.root}>
@@ -202,13 +265,50 @@ export default function App() {
             <StatusBar style="light" />
 
             {screen !== "login" && (
-              <Header screen={screen} onNavigate={setScreen} />
+              <Header screen={screen} onNavigate={setScreen} user={user} />
             )}
 
             {screen === "login" && (
-  <LoginScreen onBack={() => setScreen("home")} />
-)}
-            {screen === "profile" && <ProfileScreen />}
+              <LoginScreen
+                onBack={goHome}
+                onSignedIn={handleSignedIn}
+                initialNotice={loginNotice}
+              />
+            )}
+
+            {screen === "profile" && user && (
+              <ProfileScreen
+                key={session.session.id}
+                onEndSession={handleEndSession}
+              />
+            )}
+
+            {screen === "profile" && !user && (
+              <View style={styles.sessionStatus}>
+                {sessionUnavailable && !isEndingSession ? (
+                  <>
+                    <Text style={styles.sessionStatusText}>
+                      Could not check your session. Try again.
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => void refetch()}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.sessionRetryText}>Try again</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <>
+                    <ActivityIndicator color="#ffffff" />
+                    <Text style={styles.sessionStatusText}>
+                      {isEndingSession ? "Signing out..." : "Checking your session..."}
+                    </Text>
+                  </>
+                )}
+              </View>
+            )}
+
             {screen === "friends" && <FriendsScreen />}
 
             {screen === "home" && (
@@ -242,6 +342,21 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: "#444444",
+  },
+  sessionStatus: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    padding: 18,
+  },
+  sessionStatusText: {
+    color: "#ffffff",
+    textAlign: "center",
+  },
+  sessionRetryText: {
+    color: "#ffffff",
+    textDecorationLine: "underline",
   },
   header: {
     flexDirection: "row",
