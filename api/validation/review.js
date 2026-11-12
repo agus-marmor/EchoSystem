@@ -1,0 +1,53 @@
+export function validateReviewFields(body, { partial = false } = {}) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { error: "Invalid request body" };
+  }
+
+  const allowedFields = ["rating", "text"];
+  const keys = Object.keys(body);
+
+  if (keys.some((key) => !allowedFields.includes(key))) {
+    return { error: "Unexpected review fields" };
+  }
+
+  if (partial && keys.length === 0) {
+    return { error: "Provide at least one review field" };
+  }
+
+  const value = {};
+  const has = (field) => Object.hasOwn(body, field);
+
+  if (!partial || has("rating")) {
+    const { rating } = body;
+
+    if (
+      typeof rating !== "number" ||
+      !Number.isFinite(rating) ||
+      rating < 1 ||
+      rating > 5 ||
+      !Number.isInteger(rating * 4)
+    ) {
+      return {
+        error: "Rating must be 1-5 in quarter-star increments",
+      };
+    }
+
+    value.rating = rating;
+  }
+
+  if (!partial || has("text")) {
+    if (
+      typeof body.text !== "string" ||
+      !body.text.trim() ||
+      body.text.trim().length > 5000
+    ) {
+      return {
+        error: "Review text must contain 1-5000 characters",
+      };
+    }
+
+    value.text = body.text.trim();
+  }
+
+  return { value };
+}

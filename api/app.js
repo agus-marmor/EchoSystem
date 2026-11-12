@@ -5,6 +5,9 @@ import { toNodeHandler } from "better-auth/node";
 import { auth } from "./auth.js";
 import meRouter from "./routes/me.js";
 import profileRouter from "./routes/profile.js";
+import musicRouter from "./routes/music.js";
+import reviewsRouter from "./routes/reviews.js";
+import accountDeletionRouter from "./routes/account-deletion.js";
 
 const app = express();
 
@@ -15,11 +18,15 @@ app.use(
   })
 );
 
+// Better Auth reads the request body itself, so mount it before express.json().
 app.all("/api/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());
 app.use("/api/me", meRouter);
+app.use("/api/me/account-deletion", accountDeletionRouter);
 app.use("/api/profile", profileRouter);
+app.use("/api/music", musicRouter);
+app.use("/api/reviews", reviewsRouter);
 
 app.get("/health", (req, res) => {
   const connected = mongoose.connection.readyState === 1;

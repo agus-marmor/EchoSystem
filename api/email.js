@@ -15,6 +15,7 @@ const resend = isProduction
   : null;
 
 
+// Development and tests send SMTP mail to Mailpit. Production uses Resend.
 const transporter = isProduction
   ? null
   : nodemailer.createTransport({

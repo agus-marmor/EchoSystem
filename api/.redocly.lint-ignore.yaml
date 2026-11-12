@@ -1,0 +1,10 @@
+# This file instructs Redocly's linter to ignore the rules contained for specific parts of your API.
+# See https://redocly.com/docs/cli/ for more information.
+openapi.yaml:
+  operation-4xx-response:
+    - '#/paths/~1health/get/responses'
+    - '#/paths/~1api~1auth~1ok/get/responses'
+    - '#/paths/~1api~1auth~1get-session/get/responses'
+  operation-2xx-response:
+    - '#/paths/~1api~1auth~1reset-password~1{token}/get/responses'
+    - '#/paths/~1api~1auth~1callback~1google/get/responses'
