@@ -191,36 +191,54 @@ function ReviewCard({ review }) {
   );
 }
 
+function SignedInScreens({ user, onEndSession }) {
+  const [screen, setScreen] = React.useState("profile");
+
+  return (
+    <>
+      <Header screen={screen} onNavigate={setScreen} user={user} />
+
+      {screen === "profile" && <ProfileScreen onEndSession={onEndSession} />}
+
+      {screen === "friends" && <FriendsScreen />}
+
+      {screen === "home" && (
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <View style={styles.feed}>
+            <View style={styles.recommendations}>
+              {recommendations.map((title) => (
+                <RecommendationButton key={title} title={title} />
+              ))}
+            </View>
+
+            <View style={styles.reviewList}>
+              {reviews.map((review) => (
+                <ReviewCard key={review.id} review={review} />
+              ))}
+            </View>
+          </View>
+        </ScrollView>
+      )}
+    </>
+  );
+}
+
 export default function App() {
-  const [screen, setScreen] = React.useState("home");
   const [loginNotice, setLoginNotice] = React.useState(null);
   const [isEndingSession, setIsEndingSession] = React.useState(false);
   const endingSession = React.useRef(false);
   const { data: session, isPending, error, refetch } = authClient.useSession();
   const user = isEndingSession ? null : session?.user;
-  const sessionUnavailable = error && error.status !== 401;
+  const checkingSession = isEndingSession || (!user && isPending);
+  const initialNotice =
+    loginNotice ??
+    (error && error.status !== 401
+      ? "Could not check your session. Check your connection and try signing in."
+      : null);
 
-  React.useEffect(() => {
-    if (
-      screen === "profile" &&
-      !user &&
-      !isPending &&
-      !sessionUnavailable &&
-      !isEndingSession
-    ) {
-      setScreen("login");
-    }
-  }, [screen, user, isPending, sessionUnavailable, isEndingSession]);
-
-  function goHome() {
+  function handleSignedIn() {
     setLoginNotice(null);
-    setScreen("home");
-  }
-
-  async function handleSignedIn() {
-    await refetch();
-    setLoginNotice(null);
-    setScreen("profile");
+    return refetch();
   }
 
   const handleEndSession = React.useCallback(async (expired) => {
@@ -249,7 +267,6 @@ export default function App() {
       }
 
       setLoginNotice(expired ? "Your session ended. Please sign in again." : null);
-      setScreen(expired ? "login" : "home");
       void refetch();
     } finally {
       endingSession.current = false;
@@ -264,69 +281,28 @@ export default function App() {
           <SafeAreaView style={styles.safeArea}>
             <StatusBar style="light" />
 
-            {screen !== "login" && (
-              <Header screen={screen} onNavigate={setScreen} user={user} />
-            )}
-
-            {screen === "login" && (
-              <LoginScreen
-                onBack={goHome}
-                onSignedIn={handleSignedIn}
-                initialNotice={loginNotice}
-              />
-            )}
-
-            {screen === "profile" && user && (
-              <ProfileScreen
-                key={session.session.id}
-                onEndSession={handleEndSession}
-              />
-            )}
-
-            {screen === "profile" && !user && (
+            {checkingSession && (
               <View style={styles.sessionStatus}>
-                {sessionUnavailable && !isEndingSession ? (
-                  <>
-                    <Text style={styles.sessionStatusText}>
-                      Could not check your session. Try again.
-                    </Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => void refetch()}
-                      hitSlop={8}
-                    >
-                      <Text style={styles.sessionRetryText}>Try again</Text>
-                    </Pressable>
-                  </>
-                ) : (
-                  <>
-                    <ActivityIndicator color="#ffffff" />
-                    <Text style={styles.sessionStatusText}>
-                      {isEndingSession ? "Signing out..." : "Checking your session..."}
-                    </Text>
-                  </>
-                )}
+                <ActivityIndicator color="#ffffff" />
+                <Text style={styles.sessionStatusText}>
+                  {isEndingSession ? "Signing out..." : "Checking your session..."}
+                </Text>
               </View>
             )}
 
-            {screen === "friends" && <FriendsScreen />}
+            {!checkingSession && !user && (
+              <LoginScreen
+                onSignedIn={handleSignedIn}
+                initialNotice={initialNotice}
+              />
+            )}
 
-            {screen === "home" && (
-              <ScrollView contentContainerStyle={styles.scrollContent}>
-                <View style={styles.feed}>
-                  <View style={styles.recommendations}>
-                    {recommendations.map((title) => (
-                      <RecommendationButton key={title} title={title} />
-                    ))}
-                  </View>
-
-                  <View style={styles.reviewList}>
-                    {reviews.map((review) => (
-                      <ReviewCard key={review.id} review={review} />
-                    ))}
-                  </View>
-                </View>
-              </ScrollView>
+            {user && (
+              <SignedInScreens
+                key={session.session.id}
+                user={user}
+                onEndSession={handleEndSession}
+              />
             )}
           </SafeAreaView>
         </SafeAreaProvider>
@@ -353,10 +329,6 @@ const styles = StyleSheet.create({
   sessionStatusText: {
     color: "#ffffff",
     textAlign: "center",
-  },
-  sessionRetryText: {
-    color: "#ffffff",
-    textDecorationLine: "underline",
   },
   header: {
     flexDirection: "row",

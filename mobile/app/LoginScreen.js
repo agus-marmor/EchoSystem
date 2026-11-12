@@ -9,7 +9,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { Button, ControlField, Input, Label, TextField } from "heroui-native";
 import { authClient, VERIFICATION_RETURN_URL } from "./auth-client";
 
@@ -22,7 +21,7 @@ const duplicateEmailCodes = new Set([
   "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
 ]);
 
-export default function LoginScreen({ onBack, onSignedIn, initialNotice }) {
+export default function LoginScreen({ onSignedIn, initialNotice }) {
   const [isRegistering, setIsRegistering] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -159,16 +158,6 @@ export default function LoginScreen({ onBack, onSignedIn, initialNotice }) {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to Home"
-          onPress={onBack}
-          disabled={isBusy}
-          hitSlop={8}
-        >
-          <Ionicons name="arrow-back" size={24} color="#ffffff" />
-        </Pressable>
-
         <Image
           source={LOGO}
           resizeMode="contain"
