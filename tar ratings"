@@ -1,9 +1,0 @@
- web/src/app/page.tsx                        | 69 [32m+++++++++++[m[31m------[m
- web/src/components/reviews/ReviewCard.tsx   | 25 [32m++++[m[31m--[m
- .../components/reviews/ReviewComposer.tsx   | 12 [32m+[m[31m--[m
- .../components/reviews/StarRating.test.tsx  | 22 [32m++++++[m
- web/src/components/reviews/StarRating.tsx   | 33 [32m++++++++[m
- web/src/lib/community-feed.test.ts          | 43 [32m++++++++++[m
- web/src/lib/reviews-api.ts                  |  6 [32m++[m
- web/src/types/review.ts                     | 11 [32m+++[m
- 8 files changed, 183 insertions(+), 38 deletions(-)
