@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import ProfileReviews from "@/components/reviews/ProfileReviews";
 import { authClient } from "@/lib/auth-client";
 
 type Profile = {
@@ -308,11 +309,11 @@ export default function ProfilePage() {
 
               <div className="px-6 pb-6 md:px-8">
 
-                <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
+                <div className="relative z-10 -mt-10 flex flex-wrap items-end justify-between gap-4">
 
                   <div className="flex items-end gap-4">
 
-                    <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-[#181420] bg-[#372B50] text-4xl font-bold text-[#B69AFF]">
+                    <div className="relative z-20 flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-[#181420] bg-[#372B50] text-4xl font-bold text-[#B69AFF]">
 
                       {profile.avatarUrl ? (
                         <div
@@ -618,8 +619,10 @@ export default function ProfilePage() {
 
             )}
 
+            <ProfileReviews />
+
             {/* figma-inspired social layout */}
-            <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr_1fr]">
+            <div className="grid gap-6 lg:grid-cols-2">
 
 
               {/* center: music identity */}
@@ -703,54 +706,6 @@ export default function ProfilePage() {
                 </div>
 
               </section>
-
-              {/* left: comments */}
-              <section className="rounded-3xl border border-[#372B50] bg-[#181420] p-6">
-
-                <div className="flex items-center justify-between">
-
-                  <h2 className="text-lg font-bold">
-
-                    My Reviews
-                  </h2>
-
-                  <span className="text-xl text-[#B69AFF]">
-
-                    ♡
-                  </span>
-
-                </div>
-
-
-                <p className="mt-2 text-sm text-[#A39AAC]">
-
-                  Your opinions, your soundtrack.
-                </p>
-
-
-                <div className="mt-6 rounded-2xl border border-dashed border-[#514366] bg-[#272134]/50 p-5 text-center">
-
-                  <p className="text-3xl text-[#B69AFF]">
-
-                    ☆
-                  </p>
-
-                  <p className="mt-3 text-sm font-medium">
-
-                    No reviews to display
-                  </p>
-
-                  <p className="mt-2 text-xs leading-5 text-[#A39AAC]">
-
-                    Your ratings and comments will show
-                    here once reviews are connected.
-                  </p>
-
-                </div>
-
-              </section>
-
-
 
               {/* right: friends */}
               <section className="rounded-3xl border border-[#372B50] bg-[#181420] p-6">

@@ -1,3 +1,4 @@
+import musicDiscoveryRouter from "./routes/music-discovery.js";
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -25,6 +26,7 @@ app.use(express.json());
 app.use("/api/me", meRouter);
 app.use("/api/me/account-deletion", accountDeletionRouter);
 app.use("/api/profile", profileRouter);
+app.use("/api/music", musicDiscoveryRouter);
 app.use("/api/music", musicRouter);
 app.use("/api/reviews", reviewsRouter);
 app.use("/api/feed", feedRouter);

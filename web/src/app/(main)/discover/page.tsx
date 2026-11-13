@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import SongCard from "@/components/songs/SongCard";
+import CommunityScore from "@/components/discover/CommunityScore";
+import { getCommunityRatings, type CommunityRating } from "@/lib/discovery-api";
+import ReviewComposer from "@/components/reviews/ReviewComposer";
 import type { Song, MusicSearchResponse } from "@/types/song";
 
 const genres = [
@@ -17,7 +20,7 @@ const genres = [
 
 const apiURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-export default function Home() {
+export default function DiscoverPage() {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const userId = session?.user.id;
@@ -33,7 +36,39 @@ export default function Home() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [profileName, setProfileName] = useState<string | null>(null);
+  const [reviewSong, setReviewSong] = useState<Song | null>(null);
+  const [communityRatings, setCommunityRatings] = useState<Record<string, CommunityRating>>({});
+  const [ratingsLoading, setRatingsLoading] = useState(false);
+  const [ratingsError, setRatingsError] = useState(false);
+  const [ratingVersion, setRatingVersion] = useState(0);
 
+
+  // load ratings for the tracks currently on screen
+  useEffect(() => {
+    const ids = [...new Set(songs.map((song) => song.trackId))];
+    if (!ids.length) return;
+
+    const controller = new AbortController();
+
+    async function loadRatings() {
+      setRatingsLoading(true);
+      setRatingsError(false);
+
+      try {
+        const results = await getCommunityRatings(ids, controller.signal);
+        if (!controller.signal.aborted) setCommunityRatings(results);
+      } catch {
+        if (!controller.signal.aborted) setRatingsError(true);
+      } finally {
+        if (!controller.signal.aborted) setRatingsLoading(false);
+      }
+    }
+
+    void loadRatings();
+    return () => controller.abort();
+  }, [songs, ratingVersion]);
+
+  // search deezer tracks and handle pagination
   const searchSongs = useCallback(async (
     term: string,
     pageNumber = 1,
@@ -45,10 +80,10 @@ export default function Home() {
     } else {
       setLoadingMore(true);
     }
+
     setError("");
 
     try {
-
       const params = new URLSearchParams({
         q: term,
         page: String(pageNumber),
@@ -63,8 +98,8 @@ export default function Home() {
       if (!response.ok) throw new Error("Music search is unavailable.");
 
       const data: MusicSearchResponse = await response.json();
-      
       if (signal?.aborted) return;
+
       setSongs((previous) =>
         pageNumber === 1
           ? data.tracks
@@ -75,15 +110,13 @@ export default function Home() {
               ),
             ]
       );
-      
+
       setActiveQuery(term);
       setPage(pageNumber);
       setHasMore(data.hasMore);
-    
     } catch (err) {
       if (signal?.aborted) return;
       setError(err instanceof Error ? err.message : "Could not load music.");
-    
     } finally {
       if (!signal?.aborted) {
         setLoading(false);
@@ -92,9 +125,7 @@ export default function Home() {
     }
   }, []);
 
-  // load tracks once a user session is available
-  
-
+  // load the initial results when the user signs in
   useEffect(() => {
     if (!userId) return;
 
@@ -107,7 +138,6 @@ export default function Home() {
           page: "1",
           limit: "10",
         });
-
         const response = await fetch(
           `${apiURL}/api/music/search?${params.toString()}`,
           {
@@ -115,15 +145,11 @@ export default function Home() {
             signal: controller.signal,
           }
         );
-
         if (!response.ok) {
           throw new Error("Music search is unavailable.");
         }
-
         const data: MusicSearchResponse = await response.json();
-
         if (controller.signal.aborted) return;
-
         setSongs(data.tracks);
         setActiveQuery("indie");
         setPage(1);
@@ -131,7 +157,6 @@ export default function Home() {
         setError("");
       } catch (err) {
         if (controller.signal.aborted) return;
-
         setError(
           err instanceof Error
             ? err.message
@@ -145,16 +170,15 @@ export default function Home() {
     }
 
     void loadInitialSongs();
-
     return () => controller.abort();
   }, [userId]);
 
-  // load the actual profile picture and display name from mongo
-  
+  // use the saved profile information instead of auth defaults
   useEffect(() => {
     if (!userId) return;
 
     const controller = new AbortController();
+
     async function loadProfile() {
       try {
         const response = await fetch(`${apiURL}/api/profile/me`, {
@@ -169,16 +193,17 @@ export default function Home() {
         setAvatarUrl(data.profile?.avatarUrl || null);
         setProfileName(data.profile?.displayName || null);
       } catch {
-      
         // keep the initial as fallback if the profile request fails
       }
     }
+
     void loadProfile();
     return () => controller.abort();
   }, [userId]);
 
   function handleSearch(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
     const term = query.trim();
     if (term) void searchSongs(term);
   }
@@ -190,6 +215,7 @@ export default function Home() {
 
   async function handleLogout() {
     setLoggingOut(true);
+
     try {
       const result = await authClient.signOut();
       if (result.error) {
@@ -218,18 +244,17 @@ export default function Home() {
       <main className="flex min-h-screen items-center justify-center p-6">
         <div className="w-full max-w-lg rounded-3xl border border-[#372B50] bg-[#181420] p-10 text-center">
           <div className="mb-4 text-4xl text-[#D8FF73]">◉</div>
-
           <h1 className="text-4xl font-bold text-[#B69AFF]">EchoSystem</h1>
           <p className="my-6 text-[#A39AAC]">Discover music worth sharing. Your frequency starts here.</p>
           <Link href="/login" className="auth-button inline-block">Get started</Link>
         </div>
-
       </main>
     );
   }
 
   const displayName = profileName || session.user.name || "Listener";
   const initial = displayName.charAt(0).toUpperCase();
+
   const profileAvatar = (size: string) => (
     <span
       className={`${size} flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#8274B5] bg-[#372B50] font-semibold text-[#D8FF73]`}
@@ -255,16 +280,17 @@ export default function Home() {
             EchoSystem
           </Link>
           <nav className="hidden items-center gap-7 text-sm md:flex">
-            <Link href="/" className="text-[#D8FF73]">Home</Link>
-            <a href="#discover" className="text-[#A39AAC] hover:text-[#F0EBF8]">Discover</a>
-            <a href="#community" className="text-[#A39AAC] hover:text-[#F0EBF8]">Community</a>
+            <Link href="/" className="text-[#A39AAC] hover:text-[#F0EBF8]">Home</Link>
+            <Link href="/discover" className="text-[#D8FF73]">Discover</Link>
+            <Link href="/profile" className="text-[#A39AAC] hover:text-[#F0EBF8]">Profile</Link>
+            <Link href="/surprise" className="rounded-full border border-[#D8FF73]/50 bg-[#D8FF73]/10 px-4 py-2 text-sm font-bold text-[#D8FF73] transition hover:bg-[#D8FF73] hover:text-[#0D0B12] hover:shadow-[0_0_20px_#D8FF7355]"><span className="mr-1">✦</span>Echo Shuffle</Link>
+
           </nav>
           <div className="flex items-center gap-3">
             <div className="hidden text-right sm:block">
               <p className="max-w-36 truncate text-sm font-medium">{displayName}</p>
               <p className="text-xs text-[#A39AAC]">Your account</p>
             </div>
-
             <Link
               href="/profile"
               aria-label="View your profile"
@@ -282,9 +308,7 @@ export default function Home() {
               {loggingOut ? "Leaving..." : "Log out"}
             </button>
           </div>
-
         </div>
-
       </header>
 
       <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:px-8">
@@ -304,7 +328,6 @@ export default function Home() {
               <span className="h-2 w-2 rounded-full bg-[#D8FF73] shadow-[0_0_15px_#D8FF73]" />
               <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D8FF73]">Your frequency is live</span>
             </div>
-
             <h1 className="max-w-2xl text-4xl font-bold leading-tight tracking-tight md:text-6xl">
               Find your next <span className="text-[#B69AFF]">obsession.</span>
             </h1>
@@ -323,12 +346,13 @@ export default function Home() {
                   className="w-full bg-transparent py-4 text-sm text-[#F0EBF8] outline-none placeholder:text-[#A39AAC]"
                 />
               </div>
-
               <button
                 type="submit"
                 disabled={loading || !query.trim()}
                 className="rounded-2xl bg-[#B69AFF] px-7 py-4 font-semibold text-[#0D0B12] transition hover:bg-[#D8FF73] disabled:opacity-50"
-              >Search music</button>
+              >
+                Search music
+              </button>
             </form>
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <span className="mr-2 text-xs text-[#A39AAC]">Explore:</span>
@@ -343,12 +367,12 @@ export default function Home() {
                       ? "border-[#B69AFF] bg-[#372B50] text-[#D8FF73]"
                       : "border-[#514366] bg-[#272134] text-[#F0EBF8] hover:border-[#B69AFF]"
                   }`}
-                >{genre.label}</button>
+                >
+                  {genre.label}
+                </button>
               ))}
             </div>
-
           </div>
-
           <div aria-hidden="true" className="relative mt-9 flex h-12 items-center justify-between gap-1 overflow-hidden border-t border-[#372B50] pt-4">
             {Array.from({ length: 64 }, (_, i) => (
               <div
@@ -361,7 +385,6 @@ export default function Home() {
               />
             ))}
           </div>
-
         </section>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -373,22 +396,26 @@ export default function Home() {
                 <h2 className="text-2xl font-bold md:text-3xl">Discover tracks</h2>
                 <p className="mt-2 text-sm text-[#A39AAC]">Results for &quot;{activeQuery}&quot;</p>
               </div>
-
-              <span className="rounded-full border border-[#372B50] bg-[#181420] px-3 py-2 text-xs text-[#A39AAC]">Powered by Deezer</span>
+              <div className="flex flex-wrap items-center gap-3"><Link href="/surprise" className="rounded-xl border border-[#D8FF73]/50 bg-[#D8FF73]/10 px-4 py-2 text-xs font-semibold text-[#D8FF73] hover:bg-[#D8FF73]/20">♫ Try Echo Shuffle</Link><span className="rounded-full border border-[#372B50] bg-[#181420] px-3 py-2 text-xs text-[#A39AAC]">Powered by Deezer</span></div>
             </div>
-
             <div className="space-y-3 rounded-3xl border border-[#372B50] bg-[#181420] p-3 sm:p-5">
-              {error && <div role="alert" className="rounded-xl border border-[#FF719E]/30 bg-[#FF719E]/10 p-4 text-sm text-[#FF719E]">{error}</div>
-}
+              {error && (
+                <div role="alert" className="rounded-xl border border-[#FF719E]/30 bg-[#FF719E]/10 p-4 text-sm text-[#FF719E]">
+                  {error}
+                </div>
+              )}
               {loading ? (
                 <div className="space-y-3">
                   {[1, 2, 3, 4].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl bg-[#272134]" />)}
                 </div>
-
               ) : songs.length > 0 ? (
                 <>
                   {songs.map((song, index) => (
-                    <SongCard key={`${song.provider}-${song.trackId}`} song={song} index={index} />
+                    <div key={`${song.provider}-${song.trackId}`} className="space-y-2">
+                      <SongCard song={song} index={index} />
+                      <CommunityScore rating={communityRatings[song.trackId]} loading={ratingsLoading} error={ratingsError} />
+                      <button type="button" onClick={() => setReviewSong(song)} className="rounded-lg border border-[#514366] bg-[#372B50] px-4 py-2 text-xs font-semibold text-[#D8FF73] hover:border-[#B69AFF]">★ Write a review</button>
+                    </div>
                   ))}
                   {hasMore && (
                     <button
@@ -396,20 +423,19 @@ export default function Home() {
                       disabled={loadingMore}
                       onClick={() => void searchSongs(activeQuery, page + 1)}
                       className="mt-4 w-full rounded-xl border border-[#514366] p-3 text-sm text-[#B69AFF] transition hover:bg-[#272134] disabled:opacity-50"
-                    >{loadingMore ? "Loading tracks..." : "Load more tracks"}</button>
+                    >
+                      {loadingMore ? "Loading tracks..." : "Load more tracks"}
+                    </button>
                   )}
                 </>
               ) : !error ? (
                 <div className="py-14 text-center">
                   <div className="mb-4 text-4xl text-[#8274B5]">♫</div>
-
                   <p className="font-medium">No tracks found</p>
                   <p className="mt-2 text-sm text-[#A39AAC]">Try another artist or genre.</p>
                 </div>
-
               ) : null}
             </div>
-
           </section>
 
           {/* community sidebar */}
@@ -424,32 +450,26 @@ export default function Home() {
                   <p className="truncate font-medium">{displayName}</p>
                   <p className="text-xs text-[#A39AAC]">View your profile</p>
                 </div>
-
               </Link>
             </div>
-
             <div className="rounded-3xl border border-[#372B50] bg-[#181420] p-6">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-xl font-bold">Your circle</h2>
                 <span className="text-xl text-[#B69AFF]">♡</span>
               </div>
-
               <p className="text-sm leading-6 text-[#A39AAC]">Follow friends, exchange music recommendations and discover what everyone is listening to.</p>
               <div className="mt-5 rounded-xl border border-dashed border-[#514366] bg-[#272134]/50 p-4 text-center">
                 <p className="text-2xl text-[#B69AFF]">♫</p>
                 <p className="mt-2 text-sm font-medium">Social features coming soon</p>
                 <p className="mt-1 text-xs text-[#A39AAC]">Friend activity and reviews will appear here when available.</p>
               </div>
-
             </div>
-
             <div className="rounded-3xl border border-[#514366] bg-linear-to-br from-[#372B50] to-[#181420] p-6">
               <span className="text-2xl text-[#D8FF73]">★</span>
               <h2 className="mt-3 text-xl font-bold">Every opinion matters.</h2>
-              <p className="mt-2 text-sm leading-6 text-[#A39AAC]">Song ratings, reviews and lyric discussions are part of the EchoSystem experience.</p>
+              <p className="mt-2 text-sm leading-6 text-[#A39AAC]">Song ratings and reviews are part of the EchoSystem experience.</p>
               <p className="mt-4 text-xs font-medium uppercase tracking-widest text-[#B69AFF]">Community features in progress</p>
             </div>
-
           </aside>
         </div>
 
@@ -458,7 +478,13 @@ export default function Home() {
           <span>Find your frequency.</span>
         </footer>
       </div>
-
+      {reviewSong && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Write a song review">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[#514366] bg-[#181420] p-4">
+            <ReviewComposer initialSong={reviewSong} onClose={() => setReviewSong(null)} onCreated={() => { setReviewSong(null); setRatingVersion((value) => value + 1); }} />
+          </div>
+        </div>
+      )}
     </main>
   );
 }
