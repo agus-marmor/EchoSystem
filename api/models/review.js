@@ -60,4 +60,9 @@ reviewSchema.index(
     { name: "profile_reviews_newest" }
 );
 
+reviewSchema.index(
+  { createdAt: -1, _id: -1 },
+  { name: "community_feed_newest" }
+);
+
 export default mongoose.model("Review", reviewSchema);

@@ -8,7 +8,7 @@ import profileRouter from "./routes/profile.js";
 import musicRouter from "./routes/music.js";
 import reviewsRouter from "./routes/reviews.js";
 import accountDeletionRouter from "./routes/account-deletion.js";
-
+import feedRouter from "./routes/feed.js";
 const app = express();
 
 app.use(
@@ -27,6 +27,7 @@ app.use("/api/me/account-deletion", accountDeletionRouter);
 app.use("/api/profile", profileRouter);
 app.use("/api/music", musicRouter);
 app.use("/api/reviews", reviewsRouter);
+app.use("/api/feed", feedRouter);
 
 app.get("/health", (req, res) => {
   const connected = mongoose.connection.readyState === 1;

@@ -159,6 +159,7 @@ Do not log or commit returned session tokens.
 | GET	| `/api/music/search` |	Search Deezer tracks with pagination
 | POST | `/api/reviews` | Create a review for a Deezer track (authentication required) |
 | GET | `/api/reviews` | List reviews by song, profile, or Deezer track |
+| GET | `/api/feed` | List community reviews with public authors and song metadata |
 | GET | `/api/reviews/:reviewId` | Retrieve a review with public author information |
 | PATCH | `/api/reviews/:reviewId` | Update an owned review |
 | DELETE | `/api/reviews/:reviewId` | Delete an owned review and its likes and comments |
@@ -344,6 +345,18 @@ Examples:
 GET /api/reviews?songId=000000000000000000000101&page=1&limit=10
 GET /api/reviews?profileId=000000000000000000000102
 GET /api/reviews?provider=deezer&trackId=123456789
+
+### Read the community feed
+
+`GET /api/feed?page=1&limit=20` is public. Reviews are ordered by
+`createdAt` descending, with `_id` descending to break ties.
+Page defaults to 1 and supports values 1–1,000. Limit defaults to 20
+and supports values 1–25.
+
+The response includes `reviews`, `page`, `pageSize`, `total`, and
+`hasMore`. Each review includes its public `author` and `song` metadata.
+An unavailable author or song is represented by `null`. Run
+`npm run db:setup` to create the `community_feed_newest` index.
 
 ### Update a review
 
