@@ -35,10 +35,12 @@ router.get("/ratings", async (req, res, next) => {
     for (const song of songs) {
       const result = stats.get(String(song._id));
       if (!result) continue;
+
+      const average = Number(result.average);
       ratings[song.providerTrackId] = {
         count: result.count,
-        average: Number(result.average.toFixed(2)),
-        score: Math.round(result.average / 5 * 100),
+        average: Number(average.toFixed(2)),
+        score: Math.round((average / 5) * 100),
       };
     }
 
