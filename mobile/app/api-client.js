@@ -1,7 +1,7 @@
 import { API_URL, authClient } from "./auth-client";
 
-async function request(path, { method = "GET", body, cookie, signal } = {}) {
-  const headers = { Accept: "application/json" };
+async function request(path, { method = "GET", body, cookie, signal, extraHeaders } = {}) {
+  const headers = { Accept: "application/json", ...extraHeaders };
   if (cookie) headers.Cookie = cookie;
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
@@ -115,7 +115,10 @@ export async function loadAccount(signal) {
   const { user } = await request("/api/me", options);
 
   try {
-    const { profile } = await request("/api/profile/me", options);
+    const { profile } = await request("/api/profile/me", {
+      ...options,
+      extraHeaders: { "Cache-Control": "no-cache" },
+    });
     return { user, profile };
   } catch (error) {
     if (error.status === 404) return { user, profile: null };

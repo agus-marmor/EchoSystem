@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -18,6 +18,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Ionicons } from "@expo/vector-icons";
 import "./global.css";
 import ProfileScreen from "./ProfileScreen";
+import ProfileSettingsScreen from "./ProfileSettingsScreen";
 import FriendsScreen from "./FriendsScreen";
 import LoginScreen from "./LoginScreen";
 import MusicScreen from "./MusicScreen";
@@ -35,12 +36,12 @@ const tabs = [
   { id: "profile", label: "Profile" },
 ];
 
-function Header({ screen, onNavigate, user, onEndSession }) {
+function Header({ screen, onNavigate, user, onEndSession, navigationDisabled }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
-  function openFriends() {
+  function openScreen(nextScreen) {
     setMenuOpen(false);
-    onNavigate("friends");
+    onNavigate(nextScreen);
   }
 
   function logOut() {
@@ -56,8 +57,9 @@ function Header({ screen, onNavigate, user, onEndSession }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Friends"
-            accessibilityState={{ selected: screen === "friends" }}
-            onPress={openFriends}
+            accessibilityState={{ selected: screen === "friends", disabled: navigationDisabled }}
+            disabled={navigationDisabled}
+            onPress={() => openScreen("friends")}
             style={[styles.menuButton, screen === "friends" && styles.activeTab]}
           >
             <Ionicons name="people-outline" size={21} color={screen === "friends" ? colors.lime : colors.lavender} />
@@ -65,7 +67,8 @@ function Header({ screen, onNavigate, user, onEndSession }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Open account menu"
-            accessibilityState={{ expanded: menuOpen }}
+            accessibilityState={{ expanded: menuOpen, disabled: navigationDisabled }}
+            disabled={navigationDisabled}
             onPress={() => setMenuOpen(true)}
             style={styles.menuButton}
           >
@@ -75,19 +78,20 @@ function Header({ screen, onNavigate, user, onEndSession }) {
       </View>
       <View style={styles.tabBar}>
         {tabs.map(({ id, label, icon, activeIcon }) => {
-          const selected = screen === id;
+          const selected = screen === id || (id === "profile" && screen === "profileSettings");
           return (
             <Pressable
               key={id}
               accessibilityRole="tab"
               accessibilityLabel={label}
-              accessibilityState={{ selected }}
+              accessibilityState={{ selected, disabled: navigationDisabled }}
+              disabled={navigationDisabled}
               onPress={() => onNavigate(id)}
               style={({ pressed }) => [
                 styles.tab,
                 id === "shuffle" && styles.shuffleTab,
                 selected && styles.activeTab,
-                pressed && styles.pressed,
+                (pressed || navigationDisabled) && styles.pressed,
               ]}
             >
               {icon ? (
@@ -138,7 +142,15 @@ function Header({ screen, onNavigate, user, onEndSession }) {
                 <Ionicons name="close" size={20} color={colors.muted} />
               </Pressable>
             </View>
-            <Pressable accessibilityRole="button" onPress={openFriends} style={styles.menuItem}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openScreen("profileSettings")}
+              style={styles.menuItem}
+            >
+              <Ionicons name="settings-outline" size={20} color={colors.lavender} />
+              <Text style={styles.menuLabel}>Profile Settings</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => openScreen("friends")} style={styles.menuItem}>
               <Ionicons name="people-outline" size={20} color={colors.lavender} />
               <Text style={styles.menuLabel}>Friends</Text>
             </Pressable>
@@ -157,44 +169,75 @@ function SignedInScreens({ user, onEndSession }) {
   const [screen, setScreen] = useState("profile");
   const [account, setAccount] = useState(null);
   const [profileError, setProfileError] = useState("");
-  const [profileRetry, setProfileRetry] = useState(0);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileSaving, setProfileSaving] = useState(false);
   const [homeAction, setHomeAction] = useState(null);
+  const profileRequest = useRef(null);
+  const profileSave = useRef(null);
   const profile = account?.profile;
   const headerUser = profile
     ? { name: profile.displayName || user.name, image: profile.avatarUrl }
     : user;
 
-  useEffect(() => {
-    const controller = new AbortController();
+  const reloadProfile = useCallback(async () => {
+    if (profileSave.current) return;
 
-    loadAccount(controller.signal).then((result) => {
-      if (!controller.signal.aborted) setAccount(result);
-    }).catch((error) => {
+    profileRequest.current?.abort();
+    const controller = new AbortController();
+    profileRequest.current = controller;
+    setProfileLoading(true);
+    setProfileError("");
+
+    try {
+      const result = await loadAccount(controller.signal);
       if (controller.signal.aborted) return;
+
+      setAccount(result);
+      if (!result.profile) {
+        setProfileError("Your profile is unavailable. Try reloading it in a moment.");
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+
       if (error.status === 401) {
         void onEndSession(true);
       } else {
         setProfileError("Could not load your profile. Check your connection and try again.");
       }
-    });
+    } finally {
+      if (!controller.signal.aborted) {
+        profileRequest.current = null;
+        setProfileLoading(false);
+      }
+    }
+  }, [onEndSession]);
 
-    return () => controller.abort();
-  }, [onEndSession, profileRetry]);
-
-  function retryProfile() {
-    setProfileError("");
-    setAccount(null);
-    setProfileRetry((value) => value + 1);
-  }
+  useEffect(() => {
+    void reloadProfile();
+    return () => profileRequest.current?.abort();
+  }, [reloadProfile]);
 
   function navigate(nextScreen) {
+    if (profileSave.current || (nextScreen === "profileSettings" && screen === nextScreen)) return;
+
     setHomeAction(null);
     setScreen(nextScreen);
+    if (nextScreen === "profile" || nextScreen === "profileSettings") {
+      void reloadProfile();
+    }
   }
 
   function openMyReviews(action) {
     setHomeAction(action);
     setScreen("home");
+  }
+
+  function applyProfileChange(updated) {
+    profileRequest.current?.abort();
+    profileRequest.current = null;
+    setProfileLoading(false);
+    setProfileError("");
+    setAccount((current) => ({ ...current, profile: updated }));
   }
 
   return (
@@ -204,17 +247,33 @@ function SignedInScreens({ user, onEndSession }) {
         onNavigate={navigate}
         user={headerUser}
         onEndSession={onEndSession}
+        navigationDisabled={profileSaving}
       />
 
       {screen === "profile" && (
         <ProfileScreen
           account={account}
+          loading={profileLoading}
           problem={profileError}
-          onRetry={retryProfile}
-          onEndSession={onEndSession}
-          onProfileChange={(updated) => setAccount((current) => ({ ...current, profile: updated }))}
+          onReload={reloadProfile}
+          onOpenSettings={() => navigate("profileSettings")}
           onViewReviews={() => openMyReviews("reviews")}
           onWriteReview={() => openMyReviews("write")}
+        />
+      )}
+
+      {screen === "profileSettings" && (
+        <ProfileSettingsScreen
+          profile={profile}
+          loading={profileLoading}
+          problem={profileError}
+          onReload={reloadProfile}
+          onBack={() => navigate("profile")}
+          onEndSession={onEndSession}
+          onProfileChange={applyProfileChange}
+          saveRequest={profileSave}
+          saving={profileSaving}
+          onSavingChange={setProfileSaving}
         />
       )}
 

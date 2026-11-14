@@ -22,7 +22,7 @@ import {
 const canUseGoogle = (Platform.OS === "ios" || Platform.OS === "android") && !isRunningInExpoGo();
 
 const signupMessage =
-  "If this email needs verification, check your inbox and spam folder. Once verified, sign in here.";
+  "If this email needs verification, check your inbox and spam folder. Once verified, sign in to see your username in My Profile and open Profile Settings.";
 const duplicateEmailCodes = new Set([
   "USER_ALREADY_EXISTS",
   "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
