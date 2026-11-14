@@ -1,16 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from "react-native";
-import { Avatar, Button } from "heroui-native";
-import { loadAccount, saveProfile } from "./api-client";
+import { Ionicons } from "@expo/vector-icons";
+import { EchoAvatar, EchoButton, EchoChip, SignalBackdrop } from "./EchoUI";
+import { colors } from "./theme";
+import { saveProfile } from "./api-client";
 
 const fields = [
   { key: "displayName", label: "Display name", maxLength: 80 },
@@ -24,50 +24,21 @@ const genreOptions = [
   "R&B", "Jazz", "Classical", "Metal", "Latin", "Folk",
 ];
 
-export default function ProfileScreen({ onEndSession, onProfileChange }) {
-  const { width } = useWindowDimensions();
-  const wide = width >= 700;
-  const [account, setAccount] = useState(null);
-  const [problem, setProblem] = useState(null);
-  const [requestVersion, setRequestVersion] = useState(0);
+export default function ProfileScreen({
+  account,
+  problem,
+  onRetry,
+  onEndSession,
+  onProfileChange,
+  onViewReviews,
+  onWriteReview,
+}) {
   const [draft, setDraft] = useState(null);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const saveRequest = useRef(null);
 
   useEffect(() => () => saveRequest.current?.abort(), []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function getProfile() {
-      try {
-        const result = await loadAccount(controller.signal);
-        if (!controller.signal.aborted) {
-          setAccount(result);
-          onProfileChange(result.profile);
-        }
-      } catch (error) {
-        if (controller.signal.aborted) return;
-
-        if (error.status === 401) {
-          void onEndSession(true);
-          return;
-        }
-
-        setProblem("Could not load your profile. Check your connection and try again.");
-      }
-    }
-
-    void getProfile();
-    return () => controller.abort();
-  }, [onEndSession, onProfileChange, requestVersion]);
-
-  function retry() {
-    setAccount(null);
-    setProblem(null);
-    setRequestVersion((version) => version + 1);
-  }
 
   function editProfile() {
     setSaveError("");
@@ -122,7 +93,6 @@ export default function ProfileScreen({ onEndSession, onProfileChange }) {
       const result = await saveProfile(changes, controller.signal);
       if (controller.signal.aborted) return;
 
-      setAccount((current) => ({ ...current, profile: result.profile }));
       onProfileChange(result.profile);
       setDraft(null);
     } catch (error) {
@@ -133,7 +103,6 @@ export default function ProfileScreen({ onEndSession, onProfileChange }) {
         return;
       }
       if (error.status === 404) {
-        setAccount((current) => ({ ...current, profile: null }));
         onProfileChange(null);
         setDraft(null);
         return;
@@ -169,55 +138,64 @@ export default function ProfileScreen({ onEndSession, onProfileChange }) {
 
   return (
     <ScrollView
+      style={styles.screen}
       automaticallyAdjustKeyboardInsets
-      contentContainerStyle={styles.scrollContent}
+      contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={[styles.layout, wide && styles.layoutWide]}>
-        <View style={[styles.profileCard, wide && styles.profileWide]}>
+      <View style={styles.intro}>
+        <Text accessibilityRole="header" style={styles.heading}>My Profile</Text>
+        <Text style={styles.muted}>Share your taste and connect through music.</Text>
+      </View>
+
+      <View style={styles.profileCard}>
+        {profile && (
+          <>
+            <View style={styles.cover}>
+              <SignalBackdrop bright />
+            </View>
+            <View style={styles.identityRow}>
+              <View style={styles.avatarFrame}>
+                <EchoAvatar name={displayName} uri={profile.avatarUrl} size={72} />
+              </View>
+              <View style={styles.identity}>
+                <Text style={styles.displayName}>{displayName}</Text>
+                <Text style={styles.muted}>@{profile.username}</Text>
+              </View>
+            </View>
+          </>
+        )}
+
+        <View style={styles.cardBody}>
           {loading && (
             <View style={styles.row}>
-              <ActivityIndicator color="#ffffff" />
-              <Text style={styles.bodyText}>Loading your profile...</Text>
+              <ActivityIndicator color={colors.lavender} />
+              <Text style={styles.muted}>Loading your profile...</Text>
             </View>
           )}
 
           {message && (
             <>
-              <Text style={styles.bodyText} accessibilityLiveRegion="polite">
-                {message}
-              </Text>
-              <Button size="sm" variant="secondary" onPress={retry}>
-                <Button.Label>Try again</Button.Label>
-              </Button>
+              <Text style={styles.error} accessibilityLiveRegion="polite">{message}</Text>
+              <EchoButton size="sm" emphasis="outline" onPress={onRetry}>Try again</EchoButton>
             </>
           )}
 
-          {profile && (
+          {profile && !draft && (
             <>
-              <View style={styles.row}>
-                <Avatar size="sm" alt={`Profile picture of ${displayName}`}>
-                  {profile.avatarUrl && (
-                    <Avatar.Image source={{ uri: profile.avatarUrl }} />
-                  )}
-                  <Avatar.Fallback>
-                    {displayName.charAt(0).toUpperCase() || "?"}
-                  </Avatar.Fallback>
-                </Avatar>
-
-                <View style={styles.identity}>
-                  <Text style={styles.displayName}>{displayName}</Text>
-                  <Text style={styles.bodyText}>@{profile.username}</Text>
+              <Text style={styles.muted}>
+                {profile.bio || "No bio yet. Tell people about your music taste."}
+              </Text>
+              {genres.length ? (
+                <View style={styles.genres}>
+                  {genres.map((genre) => (
+                    <Text key={genre} style={styles.genreTag}>{genre}</Text>
+                  ))}
                 </View>
-              </View>
-
-              {profile.bio && !draft ? (
-                <View style={styles.bioBubble}>
-                  <Text style={styles.bodyText}>{profile.bio}</Text>
-                </View>
-              ) : null}
-
-              <Text style={styles.bodyText}>{user?.email}</Text>
+              ) : (
+                <Text style={styles.muted}>Add your favorite genres to personalize your profile.</Text>
+              )}
+              <EchoButton style={styles.editButton} onPress={editProfile}>Edit profile</EchoButton>
             </>
           )}
 
@@ -225,7 +203,7 @@ export default function ProfileScreen({ onEndSession, onProfileChange }) {
             <View style={styles.editor}>
               {fields.map(({ key, label, ...inputProps }) => (
                 <View key={key} style={styles.field}>
-                  <Text style={styles.bodyText}>{label}</Text>
+                  <Text style={styles.label}>{label}</Text>
                   <TextInput
                     {...inputProps}
                     accessibilityLabel={label}
@@ -237,182 +215,187 @@ export default function ProfileScreen({ onEndSession, onProfileChange }) {
                 </View>
               ))}
 
-              <Text style={styles.bodyText}>Favorite genres ({selectedGenres.length}/10)</Text>
-              <View style={styles.genreChoices}>
+              <Text style={styles.label}>Favorite genres ({selectedGenres.length}/10)</Text>
+              <View style={styles.genres}>
                 {genreChoices.map((genre) => {
                   const selected = selectedKeys.has(genre.toLowerCase());
-                  const disabled = saving || (!selected && selectedGenres.length >= 10);
-
                   return (
-                    <Pressable
+                    <EchoChip
                       key={genre}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected, disabled }}
-                      disabled={disabled}
+                      label={genre}
+                      selected={selected}
+                      disabled={saving || (!selected && selectedGenres.length >= 10)}
                       onPress={() => toggleGenre(genre)}
-                      style={[styles.genreChoice, selected && styles.genreSelected]}
-                    >
-                      <Text style={styles.bodyText}>{genre}</Text>
-                    </Pressable>
+                    />
                   );
                 })}
               </View>
 
               {!!saveError && (
-                <Text style={styles.saveError} accessibilityLiveRegion="polite">
-                  {saveError}
-                </Text>
+                <Text style={styles.error} accessibilityLiveRegion="polite">{saveError}</Text>
               )}
+
+              <View style={styles.actions}>
+                <EchoButton size="sm" onPress={handleSave} isDisabled={saving}>
+                  {saving ? "Saving..." : "Save profile"}
+                </EchoButton>
+                <EchoButton size="sm" emphasis="outline" onPress={() => setDraft(null)} isDisabled={saving}>
+                  Cancel
+                </EchoButton>
+              </View>
             </View>
           )}
+        </View>
+      </View>
 
+      {profile && !draft && (
+        <View style={styles.reviewsCard}>
+          <Ionicons name="chatbubbles-outline" size={22} color={colors.lavender} />
+          <Text accessibilityRole="header" style={styles.sectionTitle}>My reviews and comments</Text>
+          <Text style={styles.muted}>Read your reviews and open their comment threads.</Text>
           <View style={styles.actions}>
-            {draft ? (
-              <>
-                <Button size="sm" onPress={handleSave} isDisabled={saving}>
-                  <Button.Label>{saving ? "Saving..." : "Save profile"}</Button.Label>
-                </Button>
-                <Button size="sm" variant="secondary" onPress={() => setDraft(null)} isDisabled={saving}>
-                  <Button.Label>Cancel</Button.Label>
-                </Button>
-              </>
-            ) : (
-              <>
-                {profile && (
-                  <Button size="sm" variant="secondary" onPress={editProfile}>
-                    <Button.Label>Profile Settings</Button.Label>
-                  </Button>
-                )}
-                <Button size="sm" variant="secondary" onPress={() => onEndSession(false)}>
-                  <Button.Label>Sign Out</Button.Label>
-                </Button>
-              </>
-            )}
+            <EchoButton size="sm" emphasis="outline" onPress={onViewReviews}>My reviews</EchoButton>
+            <EchoButton size="sm" onPress={onWriteReview}>Review a song</EchoButton>
           </View>
         </View>
-
-        {profile && !draft && (
-          <View style={[styles.genresCard, wide && styles.genresWide]}>
-            <Text style={styles.title}>Favorite genres</Text>
-            {genres.length ? (
-              genres.map((genre) => (
-                <Text key={genre} style={styles.bodyText}>
-                  • {genre}
-                </Text>
-              ))
-            ) : (
-              <Text style={styles.bodyText}>No favorite genres yet.</Text>
-            )}
-          </View>
-        )}
-      </View>
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
     padding: 16,
     paddingBottom: 28,
-  },
-  layout: {
-    width: "100%",
-    maxWidth: 960,
-    alignSelf: "center",
     gap: 16,
   },
-  layoutWide: {
-    flexDirection: "row",
-    alignItems: "flex-start",
+  intro: {
+    gap: 5,
+  },
+  heading: {
+    color: colors.text,
+    fontSize: 32,
+    fontWeight: "800",
+    letterSpacing: -0.75,
   },
   profileCard: {
-    backgroundColor: "#807c9f",
-    borderRadius: 30,
-    padding: 18,
-    gap: 14,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 22,
+    overflow: "hidden",
   },
-  profileWide: {
+  cover: {
+    height: 112,
+  },
+  identityRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 11,
+    paddingHorizontal: 14,
+  },
+  avatarFrame: {
+    alignSelf: "flex-start",
+    marginTop: -26,
+    padding: 3,
+    borderRadius: 39,
+    backgroundColor: colors.surface,
+  },
+  identity: {
     flex: 1,
+    paddingTop: 10,
+    gap: 3,
+  },
+  cardBody: {
+    padding: 16,
+    gap: 12,
+  },
+  displayName: {
+    color: colors.text,
+    fontSize: 21,
+    fontWeight: "800",
+    letterSpacing: -0.45,
+  },
+  sectionTitle: {
+    color: colors.text,
+    fontSize: 19,
+    fontWeight: "700",
+  },
+  muted: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  label: {
+    color: colors.text,
+    fontSize: 14,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-  },
-  identity: {
-    flex: 1,
-    gap: 4,
+    gap: 9,
   },
   actions: {
     flexDirection: "row",
     flexWrap: "wrap",
+    alignItems: "center",
     gap: 8,
   },
-  displayName: {
-    color: "#ffffff",
-    fontSize: 18,
-    fontWeight: "600",
+  editButton: {
+    alignSelf: "flex-start",
   },
-  title: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "600",
+  genres: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 7,
   },
-  bodyText: {
-    color: "#ffffff",
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  bioBubble: {
-    backgroundColor: "#55536a",
-    borderRadius: 24,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+  genreTag: {
+    color: colors.lavender,
+    backgroundColor: colors.selected,
+    fontSize: 13,
+    borderRadius: 14,
+    overflow: "hidden",
+    paddingVertical: 6,
+    paddingHorizontal: 11,
   },
   editor: {
     gap: 12,
   },
   field: {
-    gap: 4,
+    gap: 5,
   },
   input: {
     minHeight: 44,
-    borderRadius: 8,
+    borderRadius: 10,
+    borderColor: colors.strongBorder,
+    borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: "#292637",
-    color: "#ffffff",
+    backgroundColor: colors.field,
+    color: colors.text,
     fontSize: 16,
   },
   bioInput: {
     minHeight: 84,
     textAlignVertical: "top",
   },
-  genreChoices: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  genreChoice: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: "#534d69",
-  },
-  genreSelected: {
-    backgroundColor: "#292637",
-  },
-  saveError: {
-    color: "#ffe3e8",
-    fontSize: 14,
-  },
-  genresCard: {
-    backgroundColor: "#807c9f",
+  reviewsCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
     borderRadius: 18,
-    padding: 14,
-    gap: 4,
+    padding: 16,
+    gap: 9,
   },
-  genresWide: {
-    width: 180,
+  error: {
+    color: colors.error,
+    fontSize: 14,
   },
 });

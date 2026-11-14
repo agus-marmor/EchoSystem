@@ -1,6 +1,5 @@
 import React, { useRef, useState } from "react";
 import {
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,6 +10,8 @@ import {
 } from "react-native";
 import { Button, ControlField, Input, Label, TextField } from "heroui-native";
 import { isRunningInExpoGo } from "expo";
+import { EchoBrand } from "./EchoUI";
+import { colors } from "./theme";
 import {
   authClient,
   GOOGLE_RETURN_URL,
@@ -18,7 +19,6 @@ import {
   VERIFICATION_RETURN_URL,
 } from "./auth-client";
 
-const LOGO = require("./assets/echosystem-logo.png");
 const canUseGoogle = (Platform.OS === "ios" || Platform.OS === "android") && !isRunningInExpoGo();
 
 const signupMessage =
@@ -205,27 +205,18 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
       style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <View style={styles.header}>
-        <Image
-          source={LOGO}
-          resizeMode="contain"
-          style={[styles.logo, styles.headerLogo]}
-        />
-      </View>
-
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.frame}>
           <View style={styles.card}>
-            <Image
-              source={LOGO}
-              resizeMode="contain"
-              style={[styles.logo, styles.cardLogo]}
-              accessible
-              accessibilityLabel="EchoSystem"
-            />
+            <View style={styles.intro}>
+              <EchoBrand />
+              <Text accessibilityRole="header" style={styles.title}>
+                {isRegistering ? "Create your account" : "Log in"}
+              </Text>
+            </View>
 
             {isRegistering && (
               <TextField isDisabled={isBusy}>
@@ -376,8 +367,8 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
               )}
             </View>
             {canUseGoogle && (
-              <Button size="sm" variant="secondary" onPress={handleGoogle} isDisabled={isBusy}>
-                <Button.Label>
+              <Button size="sm" variant="secondary" style={styles.outlineButton} onPress={handleGoogle} isDisabled={isBusy}>
+                <Button.Label style={styles.linkText}>
                   {busyAction === "google" ? "Opening Google..." : "Continue with Google"}
                 </Button.Label>
               </Button>
@@ -392,30 +383,17 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#404040",
+    backgroundColor: colors.background,
   },
-  header: {
-    height: 54,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    backgroundColor: "#666666",
-    borderBottomWidth: 1,
-    borderBottomColor: "#353535",
+  intro: {
+    gap: 17,
+    paddingBottom: 4,
   },
-  logo: {
-    backgroundColor: "#ffffff",
-  },
-  headerLogo: {
-    width: 34,
-    height: 34,
-    marginLeft: "auto",
-  },
-  cardLogo: {
-    width: 48,
-    height: 48,
-    alignSelf: "center",
-    marginBottom: 2,
+  title: {
+    color: colors.text,
+    fontSize: 31,
+    fontWeight: "800",
+    letterSpacing: -0.9,
   },
   content: {
     flexGrow: 1,
@@ -427,27 +405,28 @@ const styles = StyleSheet.create({
   frame: {
     width: "100%",
     maxWidth: 420,
-    padding: 16,
-    borderRadius: 34,
-    backgroundColor: "#77759d",
   },
   card: {
-    padding: 20,
-    gap: 10,
-    borderRadius: 26,
-    backgroundColor: "#171717",
+    padding: 19,
+    gap: 12,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   label: {
-    color: "#f5f5f5",
+    color: colors.text,
     fontSize: 14,
   },
   input: {
     minHeight: 44,
-    borderRadius: 6,
+    borderRadius: 10,
+    borderColor: colors.strongBorder,
+    borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: "#d9d9d9",
-    color: "#171717",
+    backgroundColor: colors.field,
+    color: colors.text,
     fontSize: 16,
   },
   actions: {
@@ -458,35 +437,41 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   button: {
-    minHeight: 38,
-    paddingHorizontal: 12,
-    borderRadius: 6,
-    backgroundColor: "#d9d9d9",
+    minHeight: 42,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: colors.lavender,
     marginLeft: "auto",
   },
   buttonText: {
-    color: "#171717",
+    color: colors.background,
     fontSize: 14,
+    fontWeight: "700",
+  },
+  outlineButton: {
+    borderWidth: 1,
+    borderColor: colors.strongBorder,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
   },
   feedback: {
-    color: "#b8f3ce",
+    color: colors.lime,
     fontSize: 13,
     lineHeight: 18,
   },
   errorText: {
-    color: "#ffb4ab",
+    color: colors.error,
   },
   links: {
-    gap: 10,
-    paddingTop: 4,
+    gap: 13,
+    paddingTop: 6,
   },
   smallText: {
-    color: "#e8e8e8",
+    color: colors.muted,
     fontSize: 12,
   },
   linkText: {
-    color: "#e8e8e8",
+    color: colors.lavender,
     fontSize: 13,
-    textDecorationLine: "underline",
   },
 });

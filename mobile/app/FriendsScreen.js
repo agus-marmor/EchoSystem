@@ -7,7 +7,8 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Avatar } from "heroui-native";
+import { EchoAvatar, EchoChip } from "./EchoUI";
+import { colors } from "./theme";
 
 const users = [
   {
@@ -71,17 +72,15 @@ export default function FriendsScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.content}>
+        <Text accessibilityRole="header" style={styles.title}>Friends</Text>
         <View style={styles.tabs}>
           {tabs.map((item) => (
-            <Pressable
+            <EchoChip
               key={item.id}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === item.id }}
-              style={[styles.tab, tab === item.id && styles.selectedTab]}
+              label={item.label}
+              selected={tab === item.id}
               onPress={() => selectTab(item.id)}
-            >
-              <Text style={styles.tabLabel}>{item.label}</Text>
-            </Pressable>
+            />
           ))}
         </View>
 
@@ -89,7 +88,7 @@ export default function FriendsScreen() {
           <TextInput
             accessibilityLabel="Search by username"
             placeholder={showingFriends ? "Search..." : "Search for a user..."}
-            placeholderTextColor="#eeeeee"
+            placeholderTextColor={colors.muted}
             value={search}
             onChangeText={setSearch}
             autoCapitalize="none"
@@ -100,12 +99,7 @@ export default function FriendsScreen() {
           <View style={styles.list}>
             {visibleUsers.map((user) => (
               <View key={user.id} style={styles.friendRow}>
-                <Avatar size="md" alt={`Profile picture of ${user.username}`}>
-                  {user.image && <Avatar.Image source={user.image} />}
-                  <Avatar.Fallback>
-                    {user.username.charAt(0).toUpperCase()}
-                  </Avatar.Fallback>
-                </Avatar>
+                <EchoAvatar name={user.username} uri={user.image.uri} />
 
                 <Text style={styles.username}>{user.username}</Text>
 
@@ -135,85 +129,79 @@ export default function FriendsScreen() {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: colors.background,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 24,
+    padding: 16,
+    paddingBottom: 28,
   },
   content: {
     width: "100%",
-    maxWidth: 540,
+    maxWidth: 760,
     alignSelf: "center",
-    gap: 10,
+    gap: 13,
+  },
+  title: {
+    color: colors.text,
+    fontSize: 31,
+    fontWeight: "800",
+    letterSpacing: -0.9,
   },
   tabs: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 14,
-  },
-  tab: {
-    backgroundColor: "#605f80",
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-  },
-  selectedTab: {
-    backgroundColor: "#494762",
+    gap: 8,
   },
   tabLabel: {
-    color: "#ffffff",
+    color: colors.lime,
     fontSize: 14,
+    fontWeight: "700",
   },
   panel: {
-    minHeight: 230,
-    alignItems: "center",
-    backgroundColor: "#77769f",
-    borderRadius: 32,
-    padding: 18,
-    paddingBottom: 24,
-    gap: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 20,
+    padding: 16,
+    gap: 12,
   },
   searchInput: {
-    width: "100%",
-    maxWidth: 390,
-    minHeight: 40,
-    backgroundColor: "#605f80",
-    borderRadius: 22,
-    color: "#ffffff",
-    fontSize: 15,
-    paddingHorizontal: 16,
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: colors.strongBorder,
+    backgroundColor: colors.field,
+    borderRadius: 10,
+    color: colors.text,
+    fontSize: 16,
+    paddingHorizontal: 12,
     paddingVertical: 8,
   },
   list: {
-    width: "100%",
-    maxWidth: 310,
     gap: 8,
   },
   friendRow: {
     minHeight: 56,
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    backgroundColor: "#222222",
-    borderRadius: 8,
-    paddingHorizontal: 14,
+    gap: 10,
+    backgroundColor: colors.field,
+    borderRadius: 11,
+    paddingHorizontal: 10,
     paddingVertical: 8,
   },
   username: {
     flex: 1,
-    color: "#ffffff",
+    color: colors.text,
     fontSize: 15,
   },
   addButton: {
-    backgroundColor: "#605f80",
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    backgroundColor: colors.selected,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   emptyText: {
-    color: "#ffffff",
-    textAlign: "center",
-    paddingVertical: 12,
+    color: colors.muted,
+    paddingVertical: 10,
   },
 });

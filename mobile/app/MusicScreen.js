@@ -2,17 +2,17 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Keyboard,
-  Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import { Button } from "heroui-native";
-import { searchSongs } from "./api-client";
+import { Ionicons } from "@expo/vector-icons";
+import { getCommunityRatings, searchSongs } from "./api-client";
+import { EchoButton, EchoChip, SignalBackdrop, SignalWave } from "./EchoUI";
+import { ReviewComposer, SongArtwork } from "./ReviewComponents";
+import { colors } from "./theme";
 
 const genres = [
   { label: "Indie", query: "indie" },
@@ -22,43 +22,48 @@ const genres = [
   { label: "Hip-hop", query: "hip hop" },
 ];
 
-function SongRow({ song }) {
-  const [artworkUnavailable, setArtworkUnavailable] = useState(false);
+function SongRow({ song, rating, ratingStatus, onReview }) {
   const seconds = Math.floor(song.durationMs / 1000);
   const duration = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
   return (
     <View style={styles.song}>
-      <View style={styles.artwork}>
-        {song.artworkUrl && !artworkUnavailable ? (
-          <Image
-            accessibilityLabel={`Cover of ${song.album}`}
-            source={{ uri: song.artworkUrl }}
-            onError={() => setArtworkUnavailable(true)}
-            style={styles.artworkImage}
-          />
+      <View style={styles.songTop}>
+        <SongArtwork url={song.artworkUrl} title={song.title} />
+        <View style={styles.songInfo}>
+          <Text style={styles.songTitle} numberOfLines={2}>{song.title}</Text>
+          <Text style={styles.detail} numberOfLines={1}>{song.artist}</Text>
+          <Text style={styles.detail} numberOfLines={1}>{song.album}</Text>
+        </View>
+        <Text style={styles.detail}>{duration}{song.explicit ? " · E" : ""}</Text>
+      </View>
+      <View style={styles.songActions}>
+        {rating && rating.count > 0 ? (
+          <Text style={styles.score}>★ {rating.score}% · {rating.count} {rating.count === 1 ? "review" : "reviews"}</Text>
+        ) : rating ? (
+          <Text style={styles.detail}>No community ratings yet</Text>
         ) : (
-          <Text style={styles.placeholder}>♪</Text>
+          <Text style={styles.detail}>
+            {ratingStatus === "error" ? "Rating unavailable" : "Checking community rating…"}
+          </Text>
         )}
+        <EchoButton size="sm" emphasis="outline" onPress={() => onReview(song)}>Review</EchoButton>
       </View>
-      <View style={styles.songInfo}>
-        <Text style={styles.songTitle} numberOfLines={2}>{song.title}</Text>
-        <Text style={styles.detail} numberOfLines={1}>{song.artist}</Text>
-        <Text style={styles.detail} numberOfLines={1}>{song.album}</Text>
-        {song.explicit && <Text style={styles.detail}>Explicit</Text>}
-      </View>
-      <Text style={styles.detail}>{duration}</Text>
     </View>
   );
 }
 
-export default function MusicScreen() {
+export default function MusicScreen({ onEndSession }) {
   const [input, setInput] = useState("");
   const [search, setSearch] = useState({ query: "indie", page: 1 });
   const [songs, setSongs] = useState([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [ratings, setRatings] = useState({});
+  const [ratingStatus, setRatingStatus] = useState("loading");
+  const [ratingVersion, setRatingVersion] = useState(0);
+  const [reviewSong, setReviewSong] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -89,6 +94,24 @@ export default function MusicScreen() {
     return () => controller.abort();
   }, [search]);
 
+  useEffect(() => {
+    if (!songs.length) return;
+
+    const controller = new AbortController();
+    setRatingStatus("loading");
+    getCommunityRatings(songs.map((song) => song.trackId), controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setRatings(result);
+        setRatingStatus("ready");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRatingStatus("error");
+      });
+
+    return () => controller.abort();
+  }, [songs, ratingVersion]);
+
   function submit(query) {
     const term = query.trim();
     if (!term) return;
@@ -96,6 +119,8 @@ export default function MusicScreen() {
     Keyboard.dismiss();
     setInput(term);
     setSongs([]);
+    setRatings({});
+    setReviewSong(null);
     setHasMore(false);
     setLoading(true);
     setSearch({ query: term, page: 1 });
@@ -107,177 +132,206 @@ export default function MusicScreen() {
   }
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.controls}>
-        <Text style={styles.title}>Search songs</Text>
-        <View style={styles.searchRow}>
-          <TextInput
-            accessibilityLabel="Song, artist or album"
-            placeholder="Song, artist or album"
-            placeholderTextColor="#c4bfd0"
-            value={input}
-            onChangeText={setInput}
-            onSubmitEditing={() => submit(input)}
-            returnKeyType="search"
-            maxLength={100}
-            style={styles.input}
+    <FlatList
+      style={styles.screen}
+      data={songs}
+      keyExtractor={(song) => song.trackId}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      renderItem={({ item }) => (
+        <>
+          <SongRow
+            song={item}
+            rating={ratings[item.trackId]}
+            ratingStatus={ratingStatus}
+            onReview={setReviewSong}
           />
-          <Button
-            size="sm"
-            onPress={() => submit(input)}
-            isDisabled={!input.trim()}
-          >
-            <Button.Label>Search</Button.Label>
-          </Button>
-        </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.genres}
-        >
-          {genres.map((genre) => {
-            const selected = search.query.toLowerCase() === genre.query;
-
-            return (
-              <Pressable
-                key={genre.query}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => submit(genre.query)}
-                style={[styles.genre, selected && styles.genreSelected]}
-              >
-                <Text style={styles.genreLabel}>{genre.label}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      <FlatList
-        data={songs}
-        keyExtractor={(song) => song.trackId}
-        renderItem={({ item }) => <SongRow song={item} />}
-        contentContainerStyle={styles.results}
-        keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={!loading && !error ? (
-          <Text style={styles.detail}>No matching songs.</Text>
-        ) : null}
-        ListFooterComponent={
-          <View style={styles.footer}>
-            {loading && <ActivityIndicator accessibilityLabel="Loading songs" color="#ffffff" />}
-            {!loading && error && (
-              <>
-                <Text style={styles.detail} accessibilityLiveRegion="polite">{error}</Text>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onPress={() => setSearch({ ...search })}
-                >
-                  <Button.Label>Try again</Button.Label>
-                </Button>
-              </>
-            )}
-            {!loading && !error && hasMore && (
-              <Button size="sm" variant="secondary" onPress={loadMore}>
-                <Button.Label>Load more</Button.Label>
-              </Button>
-            )}
+          {reviewSong?.trackId === item.trackId && (
+            <View style={styles.composer}>
+              <ReviewComposer
+                key={item.trackId}
+                initialSong={item}
+                onEndSession={onEndSession}
+                onClose={() => setReviewSong(null)}
+                onCreated={() => {
+                  setReviewSong(null);
+                  setRatingVersion((value) => value + 1);
+                }}
+              />
+            </View>
+          )}
+        </>
+      )}
+      ListHeaderComponent={
+        <View style={styles.hero}>
+          <SignalBackdrop />
+          <Text accessibilityRole="header" style={styles.title}>
+            Find your next{"\n"}<Text style={styles.accent}>obsession.</Text>
+          </Text>
+          <Text style={styles.heroDescription}>
+            Explore artists, discover new sounds and find your people.
+          </Text>
+          <View style={styles.searchField}>
+            <Ionicons name="search-outline" size={19} color={colors.lavender} />
+            <TextInput
+              accessibilityLabel="Song, artist or album"
+              placeholder="Search songs or artists..."
+              placeholderTextColor={colors.muted}
+              value={input}
+              onChangeText={setInput}
+              onSubmitEditing={() => submit(input)}
+              returnKeyType="search"
+              maxLength={100}
+              style={styles.input}
+            />
           </View>
-        }
-      />
-    </View>
+          <EchoButton onPress={() => submit(input)} isDisabled={!input.trim()}>Search music</EchoButton>
+          <View style={styles.genres}>
+            {genres.map(({ label, query }) => (
+              <EchoChip
+                key={query}
+                label={label}
+                selected={search.query.toLowerCase() === query}
+                onPress={() => submit(query)}
+              />
+            ))}
+          </View>
+          <SignalWave />
+        </View>
+      }
+      ListEmptyComponent={!loading && !error ? (
+        <Text style={styles.detail}>No matching songs.</Text>
+      ) : null}
+      ListFooterComponent={
+        <View style={styles.footer}>
+          {loading && <ActivityIndicator accessibilityLabel="Loading songs" color={colors.lavender} />}
+          {!loading && !!error && (
+            <>
+              <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text>
+              <EchoButton size="sm" emphasis="outline" onPress={() => setSearch({ ...search })}>Try again</EchoButton>
+            </>
+          )}
+          {!loading && !error && hasMore && (
+            <EchoButton size="sm" emphasis="outline" onPress={loadMore}>Load more</EchoButton>
+          )}
+        </View>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: colors.background,
   },
-  controls: {
+  content: {
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
     padding: 16,
+    paddingBottom: 28,
     gap: 12,
   },
-  title: {
-    color: "#ffffff",
-    fontSize: 20,
-    fontWeight: "600",
+  hero: {
+    overflow: "hidden",
+    padding: 19,
+    gap: 13,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.strongBorder,
+    backgroundColor: colors.surface,
   },
-  searchRow: {
+  title: {
+    color: colors.text,
+    fontSize: 38,
+    fontWeight: "800",
+    letterSpacing: -1.3,
+  },
+  accent: {
+    color: colors.lavender,
+  },
+  heroDescription: {
+    color: colors.muted,
+    lineHeight: 21,
+    fontSize: 15,
+  },
+  searchField: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    borderRadius: 12,
+    borderColor: colors.strongBorder,
+    borderWidth: 1,
+    backgroundColor: colors.field,
   },
   input: {
     flex: 1,
+    minWidth: 0,
     minHeight: 44,
-    backgroundColor: "#282434",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    color: "#ffffff",
+    paddingVertical: 7,
+    color: colors.text,
     fontSize: 16,
   },
   genres: {
-    gap: 8,
-  },
-  genre: {
-    backgroundColor: "#2f2b3b",
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 16,
-  },
-  genreSelected: {
-    backgroundColor: "#675f8a",
-  },
-  genreLabel: {
-    color: "#ffffff",
-    fontSize: 14,
-  },
-  results: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-    gap: 10,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
   },
   song: {
+    padding: 12,
+    gap: 10,
+    borderRadius: 14,
+    borderColor: colors.border,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+  },
+  songTop: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: "#25212e",
-  },
-  artwork: {
-    width: 54,
-    height: 54,
-    borderRadius: 8,
-    backgroundColor: "#4a4260",
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  artworkImage: {
-    width: "100%",
-    height: "100%",
-  },
-  placeholder: {
-    color: "#ddd6fa",
-    fontSize: 26,
+    gap: 10,
   },
   songInfo: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
   songTitle: {
-    color: "#ffffff",
+    color: colors.text,
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "700",
+  },
+  songActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
   },
   detail: {
-    color: "#ddd6e5",
+    color: colors.muted,
     fontSize: 13,
+  },
+  score: {
+    color: colors.lime,
+    fontWeight: "700",
+    fontSize: 13,
+    flexShrink: 1,
+  },
+  composer: {
+    padding: 14,
+    marginTop: 8,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
   },
   footer: {
     alignItems: "center",
     gap: 8,
-    paddingTop: 8,
+  },
+  error: {
+    color: colors.error,
   },
 });

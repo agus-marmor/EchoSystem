@@ -1,20 +1,19 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
-  ScrollView,
   StyleSheet,
   Pressable,
-  Image,
   ActivityIndicator,
   Alert,
+  Modal,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import {
   SafeAreaProvider,
   SafeAreaView,
 } from "react-native-safe-area-context";
-import { Avatar, HeroUINativeProvider } from "heroui-native";
+import { HeroUINativeProvider } from "heroui-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Ionicons } from "@expo/vector-icons";
 import "./global.css";
@@ -22,213 +21,219 @@ import ProfileScreen from "./ProfileScreen";
 import FriendsScreen from "./FriendsScreen";
 import LoginScreen from "./LoginScreen";
 import MusicScreen from "./MusicScreen";
+import HomeScreen from "./HomeScreen";
+import ShuffleScreen from "./ShuffleScreen";
+import { EchoAvatar, EchoBrand } from "./EchoUI";
+import { loadAccount } from "./api-client";
+import { colors } from "./theme";
 import { authClient } from "./auth-client";
 
-const COVER = require("./assets/roloepana.jpg");
-
-const reviews = [
-  {
-    id: "1",
-    username: "agus_marmor67",
-    text: "Escuchas mírame a los ojos me salvó la vida. Gracias Rafael Blanco",
-    rating: "4.5",
-  },
-  {
-    id: "2",
-    username: "vee",
-    text: "Es lo mejor del mundo! No puedo esperar por mírame a los ojos 2",
-    rating: "5",
-  },
+const tabs = [
+  { id: "home", label: "Home", icon: "home-outline", activeIcon: "home" },
+  { id: "search", label: "Discover", icon: "search-outline", activeIcon: "search" },
+  { id: "shuffle", label: "Echo Shuffle", icon: "star" },
+  { id: "profile", label: "Profile" },
 ];
 
-const recommendations = [
-  "Recommended Song!",
-  "Best Rated Song!",
-  "Worst Rated Song!",
-];
+function Header({ screen, onNavigate, user, onEndSession }) {
+  const [menuOpen, setMenuOpen] = useState(false);
 
-function HeaderButton({ label, symbol, icon, color, active = false, onPress }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={styles.headerButton}
-      onPress={onPress}
-    >
-      {icon ? (
-        <Ionicons
-          name={active ? icon : `${icon}-outline`}
-          size={28}
-          color={color ?? (active ? "#d6d6d6" : "#4e4d4d")}
-        />
-      ) : (
-        <Text style={[styles.headerIcon, active && styles.activeIcon]}>
-          {symbol}
-        </Text>
-      )}
-    </Pressable>
-  );
-}
+  function openFriends() {
+    setMenuOpen(false);
+    onNavigate("friends");
+  }
 
-function Header({ screen, onNavigate, user }) {
+  function logOut() {
+    setMenuOpen(false);
+    onEndSession(false);
+  }
+
   return (
     <View style={styles.header}>
-      <HeaderButton
-        label="Home"
-        icon="home"
-        color="#d6d6d6"
-        active={screen === "home"}
-        onPress={() => onNavigate("home")}
-      />
-      {/* Friends */}
-      <HeaderButton
-        label="Friends"
-        icon="people"
-        color="#d6d6d6"
-        active={screen === "friends"}
-        onPress={() => onNavigate("friends")}
-      />
-      {/* Favorites */}
-      <HeaderButton label="Favorites" icon="star" color="#ffe000" active />
+      <View style={styles.brandRow}>
+        <EchoBrand />
+        <View style={styles.shortcuts}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Friends"
+            accessibilityState={{ selected: screen === "friends" }}
+            onPress={openFriends}
+            style={[styles.menuButton, screen === "friends" && styles.activeTab]}
+          >
+            <Ionicons name="people-outline" size={21} color={screen === "friends" ? colors.lime : colors.lavender} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open account menu"
+            accessibilityState={{ expanded: menuOpen }}
+            onPress={() => setMenuOpen(true)}
+            style={styles.menuButton}
+          >
+            <Ionicons name="ellipsis-horizontal" size={22} color={colors.lavender} />
+          </Pressable>
+        </View>
+      </View>
+      <View style={styles.tabBar}>
+        {tabs.map(({ id, label, icon, activeIcon }) => {
+          const selected = screen === id;
+          return (
+            <Pressable
+              key={id}
+              accessibilityRole="tab"
+              accessibilityLabel={label}
+              accessibilityState={{ selected }}
+              onPress={() => onNavigate(id)}
+              style={({ pressed }) => [
+                styles.tab,
+                id === "shuffle" && styles.shuffleTab,
+                selected && styles.activeTab,
+                pressed && styles.pressed,
+              ]}
+            >
+              {icon ? (
+                <Ionicons
+                  name={selected ? activeIcon ?? icon : icon}
+                  size={19}
+                  color={selected || id === "shuffle" ? colors.lime : colors.lavender}
+                />
+              ) : (
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <EchoAvatar name={user?.name} uri={user?.image} size={22} />
+                </View>
+              )}
+              <Text style={[
+                styles.tabLabel,
+                (selected || id === "shuffle") && styles.tabLabelActive,
+              ]}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Search"
-        accessibilityState={{ selected: screen === "search" }}
-        style={styles.searchBar}
-        onPress={() => onNavigate("search")}
+      <Modal
+        visible={menuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuOpen(false)}
       >
-        <View style={styles.searchCircle} />
-      </Pressable>
-      {/* Profile */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Profile"
-        style={styles.profileButton}
-        onPress={() => onNavigate("profile")}
-      >
-        <Avatar size="sm" alt="Profile picture">
-          {user?.image && <Avatar.Image source={{ uri: user.image }} />}
-          <Avatar.Fallback>
-            {user?.name?.trim().charAt(0).toUpperCase() || "?"}
-          </Avatar.Fallback>
-        </Avatar>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Menu"
-        style={styles.menuButton}
-      >
-        <Text style={styles.menuIcon}>⋮</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function RecommendationButton({ title }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      style={styles.recommendationButton}
-    >
-      <Image source={COVER} style={styles.recommendationCover} />
-      <Text style={styles.recommendationText}>{title}</Text>
-    </Pressable>
-  );
-}
-
-function ShareIcon() {
-  return (
-    <View style={styles.shareIcon}>
-      <View style={[styles.shareLine, styles.shareLineTop]} />
-      <View style={[styles.shareLine, styles.shareLineBottom]} />
-      <View style={[styles.shareDot, styles.shareDotLeft]} />
-      <View style={[styles.shareDot, styles.shareDotTop]} />
-      <View style={[styles.shareDot, styles.shareDotBottom]} />
-    </View>
-  );
-}
-
-function ReviewCard({ review }) {
-  return (
-    <View style={styles.reviewCard}>
-      <View style={styles.reviewTop}>
-        <Image source={COVER} style={styles.reviewCover} />
-
-        <View style={styles.reviewContent}>
-          <View style={styles.authorRow}>
-            <View style={styles.authorAvatar} />
-            <Text style={styles.username}>{review.username}</Text>
+        <View style={styles.overlay}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close account menu"
+            style={StyleSheet.absoluteFill}
+            onPress={() => setMenuOpen(false)}
+          />
+          <View accessibilityViewIsModal style={styles.menu}>
+            <View style={styles.menuHeading}>
+              <EchoAvatar name={user?.name} uri={user?.image} />
+              <Text style={styles.menuName} numberOfLines={2}>{user?.name || "Account"}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close menu"
+                onPress={() => setMenuOpen(false)}
+                style={styles.menuButton}
+              >
+                <Ionicons name="close" size={20} color={colors.muted} />
+              </Pressable>
+            </View>
+            <Pressable accessibilityRole="button" onPress={openFriends} style={styles.menuItem}>
+              <Ionicons name="people-outline" size={20} color={colors.lavender} />
+              <Text style={styles.menuLabel}>Friends</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={logOut} style={styles.menuItem}>
+              <Ionicons name="log-out-outline" size={20} color={colors.lavender} />
+              <Text style={styles.menuLabel}>Log out</Text>
+            </Pressable>
           </View>
-
-          <Text style={styles.reviewText}>{review.text}</Text>
         </View>
-      </View>
-
-      <View style={styles.reviewBottom}>
-        <View style={styles.rating}>
-          <Text style={styles.ratingStar}>★</Text>
-          <Text style={styles.ratingText}>{review.rating}/5</Text>
-        </View>
-
-        <View style={styles.reviewActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Like review by ${review.username}`}
-            hitSlop={8}
-          >
-            <Text style={styles.actionIcon}>♡</Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Share review by ${review.username}`}
-            hitSlop={8}
-          >
-            <ShareIcon />
-          </Pressable>
-        </View>
-      </View>
+      </Modal>
     </View>
   );
 }
 
 function SignedInScreens({ user, onEndSession }) {
-  const [screen, setScreen] = React.useState("profile");
-  const [profile, setProfile] = React.useState(null);
+  const [screen, setScreen] = useState("profile");
+  const [account, setAccount] = useState(null);
+  const [profileError, setProfileError] = useState("");
+  const [profileRetry, setProfileRetry] = useState(0);
+  const [homeAction, setHomeAction] = useState(null);
+  const profile = account?.profile;
   const headerUser = profile
     ? { name: profile.displayName || user.name, image: profile.avatarUrl }
     : user;
 
+  useEffect(() => {
+    const controller = new AbortController();
+
+    loadAccount(controller.signal).then((result) => {
+      if (!controller.signal.aborted) setAccount(result);
+    }).catch((error) => {
+      if (controller.signal.aborted) return;
+      if (error.status === 401) {
+        void onEndSession(true);
+      } else {
+        setProfileError("Could not load your profile. Check your connection and try again.");
+      }
+    });
+
+    return () => controller.abort();
+  }, [onEndSession, profileRetry]);
+
+  function retryProfile() {
+    setProfileError("");
+    setAccount(null);
+    setProfileRetry((value) => value + 1);
+  }
+
+  function navigate(nextScreen) {
+    setHomeAction(null);
+    setScreen(nextScreen);
+  }
+
+  function openMyReviews(action) {
+    setHomeAction(action);
+    setScreen("home");
+  }
+
   return (
     <>
-      <Header screen={screen} onNavigate={setScreen} user={headerUser} />
+      <Header
+        screen={screen}
+        onNavigate={navigate}
+        user={headerUser}
+        onEndSession={onEndSession}
+      />
 
       {screen === "profile" && (
-        <ProfileScreen onEndSession={onEndSession} onProfileChange={setProfile} />
+        <ProfileScreen
+          account={account}
+          problem={profileError}
+          onRetry={retryProfile}
+          onEndSession={onEndSession}
+          onProfileChange={(updated) => setAccount((current) => ({ ...current, profile: updated }))}
+          onViewReviews={() => openMyReviews("reviews")}
+          onWriteReview={() => openMyReviews("write")}
+        />
       )}
 
       {screen === "friends" && <FriendsScreen />}
 
-      {screen === "search" && <MusicScreen />}
+      {screen === "search" && <MusicScreen onEndSession={onEndSession} />}
+
+      {screen === "shuffle" && <ShuffleScreen onEndSession={onEndSession} />}
 
       {screen === "home" && (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <View style={styles.feed}>
-            <View style={styles.recommendations}>
-              {recommendations.map((title) => (
-                <RecommendationButton key={title} title={title} />
-              ))}
-            </View>
-
-            <View style={styles.reviewList}>
-              {reviews.map((review) => (
-                <ReviewCard key={review.id} review={review} />
-              ))}
-            </View>
-          </View>
-        </ScrollView>
+        <HomeScreen
+          key={homeAction ?? "community"}
+          profileId={profile?._id}
+          onEndSession={onEndSession}
+          onDiscover={() => navigate("search")}
+          onFriends={() => navigate("friends")}
+          startWithMyReviews={homeAction !== null}
+          startReview={homeAction === "write"}
+        />
       )}
     </>
   );
@@ -294,7 +299,7 @@ export default function App() {
 
             {checkingSession && (
               <View style={styles.sessionStatus}>
-                <ActivityIndicator color="#ffffff" />
+                <ActivityIndicator color={colors.lavender} />
                 <Text style={styles.sessionStatusText}>
                   {isEndingSession ? "Signing out..." : "Checking your session..."}
                 </Text>
@@ -328,7 +333,7 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    backgroundColor: "#444444",
+    backgroundColor: colors.background,
   },
   sessionStatus: {
     flex: 1,
@@ -338,229 +343,120 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   sessionStatusText: {
-    color: "#ffffff",
+    color: colors.text,
     textAlign: "center",
   },
   header: {
+    backgroundColor: colors.background,
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  brandRow: {
+    width: "100%",
+    maxWidth: 900,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#666666",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 9,
+    justifyContent: "space-between",
+    paddingVertical: 4,
   },
-  headerButton: {
-    width: 34,
-    height: 38,
-    alignItems: "center",
-    justifyContent: "center",
+  tabBar: {
+    width: "100%",
+    maxWidth: 900,
+    alignSelf: "center",
+    flexDirection: "row",
+    gap: 5,
   },
-  headerIcon: {
-    color: "#dddddd",
-    fontSize: 36,
-    lineHeight: 40,
-  },
-  activeIcon: {
-    color: "#ffe000",
-  },
-  searchBar: {
+  tab: {
     flex: 1,
-    minWidth: 20,
-    height: 27,
-    borderRadius: 20,
-    backgroundColor: "#444444",
-    justifyContent: "center",
-    paddingHorizontal: 5,
-  },
-  searchCircle: {
-    width: 19,
-    height: 19,
-    borderRadius: 10,
-    backgroundColor: "#696969",
-  },
-  profileButton: {
+    minWidth: 0,
+    minHeight: 49,
     alignItems: "center",
     justifyContent: "center",
+    gap: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "transparent",
+    paddingVertical: 5,
+    paddingHorizontal: 2,
   },
-  profileImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 40,
+  shuffleTab: {
+    flex: 1.28,
+    borderColor: "#667945",
+    backgroundColor: "#20241A",
+  },
+  activeTab: {
+    borderColor: colors.strongBorder,
+    backgroundColor: colors.selected,
+  },
+  tabLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  tabLabelActive: {
+    color: colors.lime,
   },
   menuButton: {
-    width: 17,
-    height: 38,
+    minWidth: 44,
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: 12,
-    backgroundColor: "#dddddd",
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: 3,
   },
-  menuIcon: {
-    color: "#444444",
-    fontSize: 24,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  feed: {
-    width: "100%",
-    maxWidth: 760,
-    alignSelf: "center",
-    flexGrow: 1,
-    backgroundColor: "#807c9f",
-    borderTopLeftRadius: 34,
-    borderTopRightRadius: 34,
-    borderBottomLeftRadius: 34,
-    borderBottomRightRadius: 34,
-    padding: 16,
-    paddingBottom: 32,
-  },
-  recommendations: {
+  shortcuts: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 8,
-    marginBottom: 18,
-  },
-  recommendationButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
     gap: 6,
-    backgroundColor: "#222222",
-    borderRadius: 18,
-    paddingHorizontal: 8,
-    paddingVertical: 9,
-    minHeight: 48,
   },
-  recommendationCover: {
-    width: 25,
-    height: 25,
-    borderWidth: 1,
-    borderColor: "#c9c9c9",
-    resizeMode: "cover",
+  pressed: {
+    opacity: 0.65,
   },
-  recommendationText: {
+  overlay: {
     flex: 1,
-    color: "#eeeeee",
-    fontSize: 10,
-    lineHeight: 13,
+    backgroundColor: "#000000AA",
+    justifyContent: "center",
+    padding: 22,
   },
-  reviewList: {
-    gap: 18,
-  },
-  reviewCard: {
-    backgroundColor: "#222222",
-    borderRadius: 9,
-    padding: 13,
-  },
-  reviewTop: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-  },
-  reviewCover: {
-    width: 57,
-    height: 57,
+  menu: {
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#dddddd",
-    resizeMode: "cover",
+    borderColor: colors.strongBorder,
+    borderRadius: 20,
+    padding: 16,
+    gap: 10,
   },
-  reviewContent: {
-    flex: 1,
-  },
-  authorRow: {
+  menuHeading: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginBottom: 5,
+    gap: 10,
   },
-  authorAvatar: {
-    width: 19,
-    height: 19,
-    borderRadius: 10,
-    backgroundColor: "#dddddd",
-  },
-  username: {
+  menuName: {
     flex: 1,
-    color: "#f1f1f1",
+    color: colors.text,
     fontSize: 16,
+    fontWeight: "700",
   },
-  reviewText: {
-    color: "#eeeeee",
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  reviewBottom: {
+  menuItem: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 5,
+    gap: 10,
+    paddingHorizontal: 12,
+    minHeight: 48,
+    borderRadius: 12,
+    backgroundColor: colors.field,
   },
-  rating: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-  },
-  ratingStar: {
-    color: "#ffe000",
-    fontSize: 23,
-  },
-  ratingText: {
-    color: "#eeeeee",
-    fontSize: 13,
-  },
-  reviewActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 22,
-    paddingRight: 3,
-  },
-  actionIcon: {
-    color: "#dddddd",
-    fontSize: 30,
-    lineHeight: 32,
-  },
-  shareIcon: {
-    width: 22,
-    height: 24,
-  },
-  shareDot: {
-    position: "absolute",
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    borderWidth: 1.5,
-    borderColor: "#dddddd",
-    backgroundColor: "#222222",
-  },
-  shareDotLeft: {
-    left: 0,
-    top: 9,
-  },
-  shareDotTop: {
-    right: 0,
-    top: 1,
-  },
-  shareDotBottom: {
-    right: 0,
-    bottom: 0,
-  },
-  shareLine: {
-    position: "absolute",
-    left: 4,
-    width: 15,
-    height: 1.5,
-    backgroundColor: "#dddddd",
-  },
-  shareLineTop: {
-    top: 8,
-    transform: [{ rotate: "-30deg" }],
-  },
-  shareLineBottom: {
-    top: 16,
-    transform: [{ rotate: "30deg" }],
+  menuLabel: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: "600",
   },
 });
