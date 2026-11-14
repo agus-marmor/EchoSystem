@@ -116,6 +116,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MusicSearchError"
+  /api/feed:
+    get:
+      operationId: listCommunityFeed
+      summary: List community reviews newest first
+      tags: [Reviews]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 25, default: 20 }
+      responses:
+        "200":
+          description: A page of reviews with public authors and song details.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ReviewPage"
+                  - type: object
+                    properties:
+                      reviews:
+                        type: array
+                        items:
+                          allOf:
+                            - $ref: "#/components/schemas/ReviewWithAuthor"
+                            - type: object
+                              required: [song]
+                              properties:
+                                song:
+                                  oneOf:
+                                    - $ref: "#/components/schemas/FeedSong"
+                                    - type: "null"
+        "400":
+          description: Invalid pagination or unsupported query parameters.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Unexpected server error.
   /api/reviews:
     get:
       operationId: listReviews
@@ -1642,6 +1683,28 @@ components:
                 - $ref: "#/components/schemas/PublicAuthor"
                 - type: "null"
 
+    FeedSong:
+      type: object
+      required: [_id, provider, providerTrackId, title, artist, release, durationSeconds, externalUrl]
+      properties:
+        _id:
+          $ref: "#/components/schemas/ObjectId"
+        provider: { type: string, enum: [deezer] }
+        providerTrackId: { type: string }
+        title: { type: string }
+        artist:
+          type: object
+          required: [name]
+          properties:
+            name: { type: string }
+        release:
+          type: object
+          required: [title]
+          properties:
+            title: { type: string }
+            coverUrl: { type: string, format: uri }
+        durationSeconds: { type: integer, minimum: 0 }
+        externalUrl: { type: string, format: uri }
     ReviewPage:
       type: object
       required: [reviews, page, pageSize, total, hasMore]

@@ -1,1 +1,0 @@
-// Amp Panel logic
