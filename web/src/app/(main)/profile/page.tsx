@@ -1,6 +1,8 @@
 
 "use client";
 
+import LoginRequired from "@/components/auth/LoginRequired";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import ProfileReviews from "@/components/reviews/ProfileReviews";
@@ -182,19 +184,7 @@ export default function ProfilePage() {
     );
   }
 
-  if (!session) {
-    return (
-      <main className="flex min-h-screen items-center justify-center">
-
-        <Link href="/login" className="text-[#B69AFF]">
-
-          Log in to view your profile
-        </Link>
-
-      </main>
-
-    );
-  }
+  if (!session) return <LoginRequired />;
 
   return (
     <main className="min-h-screen bg-[#0D0B12] text-[#F0EBF8]">

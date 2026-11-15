@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { authClient } from "@/lib/auth-client";
 import StarRating from "@/components/reviews/StarRating";
 import {
   createReviewComment,
@@ -22,6 +24,8 @@ type ReviewCardProps = {
 };
 
 export default function ReviewCard({ review, currentProfileId, onUpdated, onDeleted }: ReviewCardProps) {
+  const { data: session } = authClient.useSession();
+  const signedIn = Boolean(session?.user);
   const [likes, setLikes] = useState<ReviewLikeResponse | null>(null);
   const [comments, setComments] = useState<ReviewComment[]>([]);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -67,7 +71,7 @@ export default function ReviewCard({ review, currentProfileId, onUpdated, onDele
   }
 
   async function handleLike() {
-    if (!likes || busy) return;
+    if (!signedIn || !likes || busy) return;
     setBusy(true);
     setError("");
 
@@ -113,7 +117,7 @@ export default function ReviewCard({ review, currentProfileId, onUpdated, onDele
 
   async function handleComment(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!commentText.trim() || busy) return;
+    if (!signedIn || !commentText.trim() || busy) return;
     setBusy(true);
     setError("");
 
@@ -206,7 +210,11 @@ export default function ReviewCard({ review, currentProfileId, onUpdated, onDele
           )}
 
           <div className="mt-4 flex flex-wrap items-center gap-5 text-sm text-[#A39AAC]">
-            <button type="button" onClick={() => void handleLike()} disabled={!likes || busy} aria-pressed={likes?.likedByMe ?? false} className="hover:text-[#FF719E] disabled:opacity-50">{likes?.likedByMe ? "♥" : "♡"} {likes?.count ?? "–"}</button>
+            {signedIn ? (
+              <button type="button" onClick={() => void handleLike()} disabled={!likes || busy} aria-pressed={likes?.likedByMe ?? false} className="hover:text-[#FF719E] disabled:opacity-50">{likes?.likedByMe ? "♥" : "♡"} {likes?.count ?? "–"}</button>
+            ) : (
+              <Link href="/login" className="font-medium text-[#B69AFF] hover:underline">♡ {likes?.count ?? "–"} · Log in to like</Link>
+            )}
             <button type="button" aria-expanded={commentsOpen} onClick={() => { if (!commentsOpen && !comments.length) void loadComments(); setCommentsOpen(!commentsOpen); }} className="hover:text-[#B69AFF]">◌ Comments</button>
             {owner && !editing && <button type="button" onClick={() => setEditing(true)} className="hover:text-[#B69AFF]">Edit</button>}
             {owner && <button type="button" disabled={busy} onClick={() => void handleDelete()} className="hover:text-[#FF719E] disabled:opacity-50">Delete</button>}
@@ -239,10 +247,14 @@ export default function ReviewCard({ review, currentProfileId, onUpdated, onDele
                 </div>
               ))}
               {commentsMore && <button type="button" disabled={loadingComments} onClick={() => void loadComments(commentsPage + 1)} className="text-xs text-[#B69AFF]">Load more comments</button>}
+              {signedIn ? (
               <form onSubmit={(event) => void handleComment(event)} className="space-y-2">
                 <textarea aria-label="Write a comment" rows={2} maxLength={2000} value={commentText} onChange={(event) => setCommentText(event.target.value)} placeholder="Join the conversation..." className="w-full rounded-xl border border-[#514366] bg-[#181420] p-3 text-sm outline-none focus:border-[#B69AFF]" />
                 <button type="submit" disabled={!commentText.trim() || busy} className="rounded-lg bg-[#B69AFF] px-4 py-2 text-xs font-semibold text-[#0D0B12] disabled:opacity-50">Post comment</button>
               </form>
+              ) : (
+                <Link href="/login" className="inline-flex rounded-xl border border-[#8274B5] px-4 py-2.5 text-xs font-semibold text-[#B69AFF] hover:bg-[#372B50]">Log in to comment</Link>
+              )}
             </section>
           )}
           {error && <p role="alert" className="mt-3 text-xs text-[#FF719E]">{error}</p>}

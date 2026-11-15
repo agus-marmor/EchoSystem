@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import LoginRequired from "@/components/auth/LoginRequired";
+import { DEFAULT_GENRE, GENRES } from "@/lib/genres";
 import { authClient } from "@/lib/auth-client";
 import ReviewComposer from "@/components/reviews/ReviewComposer";
 import { getSurpriseTrack } from "@/lib/discovery-api";
 import type { Song } from "@/types/song";
 
-const genres = ["indie", "rock", "pop", "electronic", "hip hop", "rnb", "jazz", "metal", "latin", "classical", "folk"];
 
 export default function SurprisePage() {
   const { data: session, isPending } = authClient.useSession();
-  const [genre, setGenre] = useState("indie");
+  const [genre, setGenre] = useState<string>(DEFAULT_GENRE);
   const [track, setTrack] = useState<Song | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -36,9 +36,7 @@ export default function SurprisePage() {
 
   if (isPending) return <main className="min-h-screen bg-[#0D0B12] p-10 text-[#B69AFF]">Loading...</main>;
 
-  if (!session) {
-    return <main className="flex min-h-screen items-center justify-center bg-[#0D0B12]"><Link href="/login" className="text-[#B69AFF]">Log in to play Echo Shuffle</Link></main>;
-  }
+  if (!session) return <LoginRequired />;
 
   return (
     <main className="min-h-screen bg-[#0D0B12] text-[#F0EBF8]">
@@ -68,7 +66,7 @@ export default function SurprisePage() {
             <div className="text-left">
               <label htmlFor="shuffle-genre" className="mb-2 block text-xs text-[#A39AAC]">Choose your genre</label>
               <select id="shuffle-genre" value={genre} onChange={(event) => setGenre(event.target.value)} className="rounded-xl border border-[#8274B5] bg-[#272134] px-4 py-3 text-sm text-white">
-                {genres.map((name) => <option key={name} value={name}>{name}</option>)}
+                {GENRES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select>
             </div>
             <button type="button" disabled={loading} onClick={() => void handleShuffle()} className="rounded-xl bg-[#D8FF73] px-7 py-3 font-bold text-[#0D0B12] hover:bg-[#B69AFF] disabled:opacity-50">{loading ? "Shuffling..." : "▶ Surprise me"}</button>

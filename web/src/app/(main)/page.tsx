@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import ReviewCard from "@/components/reviews/ReviewCard";
+import GenreReviewExplorer from "@/components/discover/GenreReviewExplorer";
 import ReviewComposer from "@/components/reviews/ReviewComposer";
 import { getCommunityFeed, getProfileReviews } from "@/lib/reviews-api";
 import type { Review } from "@/types/review";
@@ -225,6 +226,7 @@ export default function HomePage() {
         </section>
 
         <aside className="space-y-5 lg:sticky lg:top-28 lg:self-start">
+          <GenreReviewExplorer />
           <div className="rounded-3xl border border-[#372B50] bg-[#181420] p-6">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold">Your circle</h2>

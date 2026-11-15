@@ -1,5 +1,8 @@
 "use client";
 
+import LoginRequired from "@/components/auth/LoginRequired";
+import { GENRES } from "@/lib/genres";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
@@ -9,13 +12,7 @@ import { getCommunityRatings, type CommunityRating } from "@/lib/discovery-api";
 import ReviewComposer from "@/components/reviews/ReviewComposer";
 import type { Song, MusicSearchResponse } from "@/types/song";
 
-const genres = [
-  { label: "Indie", query: "indie" },
-  { label: "Electronic", query: "electronic" },
-  { label: "R&B", query: "rnb" },
-  { label: "Rock", query: "rock" },
-  { label: "Hip-hop", query: "hip hop" },
-];
+const genres = GENRES.map(({ label, value }) => ({ label, query: value }));
 
 const apiURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -218,18 +215,7 @@ export default function DiscoverPage() {
     );
   }
 
-  if (!session) {
-    return (
-      <main className="flex min-h-screen items-center justify-center p-6">
-        <div className="w-full max-w-lg rounded-3xl border border-[#372B50] bg-[#181420] p-10 text-center">
-          <div className="mb-4 text-4xl text-[#D8FF73]">◉</div>
-          <h1 className="text-4xl font-bold text-[#B69AFF]">EchoSystem</h1>
-          <p className="my-6 text-[#A39AAC]">Discover music worth sharing. Your frequency starts here.</p>
-          <Link href="/login" className="auth-button inline-block">Get started</Link>
-        </div>
-      </main>
-    );
-  }
+  if (!session) return <LoginRequired />;
 
   const displayName = profileName || session.user.name || "Listener";
   const initial = displayName.charAt(0).toUpperCase();
