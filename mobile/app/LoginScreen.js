@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,7 +11,8 @@ import {
 } from "react-native";
 import { Button, ControlField, Input, Label, TextField } from "heroui-native";
 import { isRunningInExpoGo } from "expo";
-import { EchoBrand } from "./EchoUI";
+import Svg, { Path } from "react-native-svg";
+import { EchoButton } from "./EchoUI";
 import { colors } from "./theme";
 import {
   authClient,
@@ -29,7 +31,10 @@ const duplicateEmailCodes = new Set([
 ]);
 
 export default function LoginScreen({ onSignedIn, initialNotice }) {
-  const [isRegistering, setIsRegistering] = useState(false);
+  const [mode, setMode] = useState("login");
+  const [showPassword, setShowPassword] = useState(false);
+  const isRegistering = mode === "register";
+  const isReset = mode === "reset";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,8 +51,10 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
     setFeedback({ type: "error", message });
   }
 
-  function toggleMode() {
-    setIsRegistering(!isRegistering);
+  function changeMode(nextMode) {
+    Keyboard.dismiss();
+    setMode(nextMode);
+    setShowPassword(false);
     setPassword("");
     setConfirmation("");
     setFeedback(null);
@@ -101,9 +108,7 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
           return;
         }
 
-        setPassword("");
-        setConfirmation("");
-        setIsRegistering(false);
+        changeMode("login");
         setFeedback({ type: "success", message: signupMessage });
         return;
       }
@@ -182,6 +187,7 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
   }
 
   async function handleGoogle() {
+    if (!canUseGoogle) return;
     await runRequest("google", async () => {
       const { error } = await authClient.signIn.social({
         provider: "google",
@@ -197,8 +203,14 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
     });
   }
 
-  const submitLabel = isRegistering ? "Sign Up" : "Sign In";
-  const workingLabel = isRegistering ? "Signing up..." : "Signing in...";
+  const submitLabel = isReset ? "Send reset link" : isRegistering ? "Register" : "Log in";
+  const workingLabel = isReset ? "Sending..." : isRegistering ? "Registering..." : "Logging in...";
+  const passwordProps = {
+    autoCapitalize: "none",
+    autoCorrect: false,
+    secureTextEntry: !showPassword,
+    autoComplete: isRegistering ? "new-password" : "current-password",
+  };
 
   return (
     <KeyboardAvoidingView
@@ -209,269 +221,268 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.frame}>
-          <View style={styles.card}>
-            <View style={styles.intro}>
-              <EchoBrand />
-              <Text accessibilityRole="header" style={styles.title}>
-                {isRegistering ? "Create your account" : "Log in"}
-              </Text>
-            </View>
+        <View style={styles.card}>
+          <Text style={styles.brand}>EchoSystem</Text>
+          <View style={styles.intro}>
+            <Text accessibilityRole="header" style={styles.title}>
+              {isReset ? "Forgot your password?" : isRegistering ? "Join the frequency" : "Welcome back"}
+            </Text>
+            <Text style={styles.muted}>
+              {isReset
+                ? "Enter your email and we'll send you a link to get back into your account."
+                : isRegistering
+                  ? "Create your account and discover new music."
+                  : "Log in to find your frequency."}
+            </Text>
+          </View>
 
-            {isRegistering && (
-              <TextField isDisabled={isBusy}>
-                <Label>
-                  <Label.Text style={styles.label}>Name</Label.Text>
-                </Label>
-                <Input
-                  accessibilityLabel="Name"
-                  style={styles.input}
-                  value={name}
-                  onChangeText={setName}
-                  autoComplete="name"
-                  autoCapitalize="words"
-                  maxLength={80}
-                />
-              </TextField>
-            )}
+          {isRegistering && (
+            <AuthField
+              label="Display name"
+              placeholder="Your name"
+              value={name}
+              onChangeText={setName}
+              isDisabled={isBusy}
+              autoComplete="name"
+              autoCapitalize="words"
+              maxLength={80}
+            />
+          )}
 
-            <TextField isDisabled={isBusy}>
-              <Label>
-                <Label.Text style={styles.label}>Email</Label.Text>
-              </Label>
-              <Input
-                accessibilityLabel="Email"
-                style={styles.input}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoComplete="email"
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </TextField>
+          <AuthField
+            label="Email"
+            placeholder="you@example.com"
+            value={email}
+            onChangeText={setEmail}
+            isDisabled={isBusy}
+            keyboardType="email-address"
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
 
-            <TextField isDisabled={isBusy}>
-              <Label>
-                <Label.Text style={styles.label}>Password</Label.Text>
-              </Label>
-              <Input
-                accessibilityLabel="Password"
-                style={styles.input}
+          {!isReset && (
+            <>
+              <AuthField
+                {...passwordProps}
+                label="Password"
+                placeholder={isRegistering ? "Create a password" : "Enter your password"}
                 value={password}
                 onChangeText={setPassword}
-                autoComplete={isRegistering ? "new-password" : "current-password"}
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry
+                isDisabled={isBusy}
               />
-            </TextField>
-
-            {isRegistering && (
-              <TextField isDisabled={isBusy}>
-                <Label>
-                  <Label.Text style={styles.label}>Confirm password</Label.Text>
-                </Label>
-                <Input
-                  accessibilityLabel="Confirm password"
-                  style={styles.input}
+              {isRegistering && (
+                <AuthField
+                  {...passwordProps}
+                  label="Confirm password"
+                  placeholder="Repeat your password"
                   value={confirmation}
                   onChangeText={setConfirmation}
-                  autoComplete="new-password"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  secureTextEntry
-                />
-              </TextField>
-            )}
-
-            <View style={styles.actions}>
-              {!isRegistering && (
-                <ControlField
-                  accessibilityLabel="Remember me"
-                  isSelected={rememberMe}
-                  onSelectedChange={setRememberMe}
                   isDisabled={isBusy}
-                  className="gap-2"
-                >
-                  <ControlField.Indicator variant="checkbox" />
-                  <Label>
-                    <Label.Text style={styles.smallText}>Remember me</Label.Text>
-                  </Label>
-                </ControlField>
+                />
               )}
 
-              <Button
-                size="sm"
-                style={styles.button}
-                onPress={handleSubmit}
-                isDisabled={isBusy}
-              >
-                <Button.Label style={styles.buttonText}>
-                  {busyAction === "submit" ? workingLabel : submitLabel}
-                </Button.Label>
-              </Button>
-            </View>
-
-            {feedback && (
-              <Text
-                accessibilityLiveRegion="polite"
-                style={[
-                  styles.feedback,
-                  feedback.type === "error" && styles.errorText,
-                ]}
-              >
-                {feedback.message}
-              </Text>
-            )}
-
-            <View style={styles.links}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={toggleMode}
-                disabled={isBusy}
-                hitSlop={4}
-              >
-                <Text style={styles.linkText}>
-                  {isRegistering
-                    ? "Already have an account? Sign in"
-                    : "Don't have an account? Sign up"}
-                </Text>
-              </Pressable>
-
+              <View style={styles.options}>
+                <AuthCheckbox
+                  label={isRegistering ? "Show passwords" : "Show password"}
+                  checked={showPassword}
+                  onChange={setShowPassword}
+                  disabled={isBusy}
+                />
+                {!isRegistering && (
+                  <AuthLink disabled={isBusy} onPress={() => changeMode("reset")}>
+                    Forgot password?
+                  </AuthLink>
+                )}
+              </View>
               {!isRegistering && (
-                <>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={handleResend}
-                    disabled={isBusy}
-                    hitSlop={4}
-                  >
-                    <Text style={styles.linkText}>
-                      {busyAction === "resend"
-                        ? "Sending..."
-                        : "Resend verification email"}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={handleResetPassword}
-                    disabled={isBusy}
-                    hitSlop={4}
-                  >
-                    <Text style={styles.linkText}>
-                      {busyAction === "reset" ? "Sending..." : "Forgot your password?"}
-                    </Text>
-                  </Pressable>
-                </>
+                <AuthCheckbox
+                  label="Remember me"
+                  checked={rememberMe}
+                  onChange={setRememberMe}
+                  disabled={isBusy}
+                />
               )}
-            </View>
-            {canUseGoogle && (
-              <Button size="sm" variant="secondary" style={styles.outlineButton} onPress={handleGoogle} isDisabled={isBusy}>
-                <Button.Label style={styles.linkText}>
-                  {busyAction === "google" ? "Opening Google..." : "Continue with Google"}
-                </Button.Label>
-              </Button>
-            )}
+            </>
+          )}
+
+          <EchoButton
+            style={styles.button}
+            onPress={isReset ? handleResetPassword : handleSubmit}
+            isDisabled={isBusy}
+          >
+            {busyAction === (isReset ? "reset" : "submit") ? workingLabel : submitLabel}
+          </EchoButton>
+
+          {feedback && (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.feedback, feedback.type === "error" && styles.errorText]}
+            >
+              {feedback.message}
+            </Text>
+          )}
+
+          {!isReset && (
+            <>
+              <View style={styles.divider}>
+                <View style={styles.line} />
+                <Text style={styles.muted}>or</Text>
+                <View style={styles.line} />
+              </View>
+              <View style={styles.google}>
+                <Button
+                  variant="secondary"
+                  style={styles.googleButton}
+                  onPress={handleGoogle}
+                  isDisabled={isBusy || !canUseGoogle}
+                >
+                  <Svg width={20} height={20} viewBox="0 0 48 48" importantForAccessibility="no">
+                    <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                    <Path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.29 5.48-4.84 7.18l7.73 6C44.34 38.03 46.98 31.88 46.98 24.55z" />
+                    <Path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.2A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19z" />
+                    <Path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6C30.03 37.64 27.28 38.5 24 38.5c-6.26 0-11.57-4.22-13.47-9.91l-7.97 6.19C6.51 42.62 14.62 48 24 48z" />
+                  </Svg>
+                  <Button.Label style={styles.googleLabel}>
+                    {busyAction === "google" ? "Opening Google..." : "Continue with Google"}
+                  </Button.Label>
+                </Button>
+                {!canUseGoogle && (
+                  <Text style={[styles.muted, styles.center]}>Google sign-in requires a native app build.</Text>
+                )}
+              </View>
+            </>
+          )}
+
+          <View style={styles.footer}>
+            <Text style={styles.muted}>
+              {isReset ? "Remember your password?" : isRegistering ? "Already have an account?" : "New to EchoSystem?"}
+            </Text>
+            <AuthLink
+              disabled={isBusy}
+              onPress={() => changeMode(mode === "login" ? "register" : "login")}
+            >
+              {isReset ? "Back to login" : isRegistering ? "Log in" : "Create an account"}
+            </AuthLink>
           </View>
+          {mode === "login" && (
+            <View style={styles.footer}>
+              <AuthLink disabled={isBusy} onPress={handleResend}>
+                {busyAction === "resend" ? "Sending..." : "Resend verification email"}
+              </AuthLink>
+            </View>
+          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
+function AuthField({ label, isDisabled, ...inputProps }) {
+  return (
+    <TextField isDisabled={isDisabled}>
+      <Label>
+        <Label.Text style={styles.label}>{label}</Label.Text>
+      </Label>
+      <Input
+        {...inputProps}
+        accessibilityLabel={label}
+        placeholderTextColor={colors.muted}
+        style={styles.input}
+      />
+    </TextField>
+  );
+}
+
+function AuthCheckbox({ label, checked, onChange, disabled }) {
+  return (
+    <ControlField
+      accessibilityLabel={label}
+      isSelected={checked}
+      onSelectedChange={onChange}
+      isDisabled={disabled}
+      style={styles.checkbox}
+    >
+      <ControlField.Indicator variant="checkbox" />
+      <Label>
+        <Label.Text style={styles.muted}>{label}</Label.Text>
+      </Label>
+    </ControlField>
+  );
+}
+
+function AuthLink({ children, disabled, onPress }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={styles.link}>
+      <Text style={styles.linkText}>{children}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  intro: {
-    gap: 17,
-    paddingBottom: 4,
-  },
-  title: {
-    color: colors.text,
-    fontSize: 31,
-    fontWeight: "800",
-    letterSpacing: -0.9,
-  },
+  screen: { flex: 1, backgroundColor: colors.background },
   content: {
     flexGrow: 1,
-    alignItems: "center",
     justifyContent: "center",
+    alignItems: "center",
     paddingHorizontal: 16,
     paddingVertical: 24,
   },
-  frame: {
-    width: "100%",
-    maxWidth: 420,
-  },
   card: {
-    padding: 19,
-    gap: 12,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
+    width: "100%",
+    maxWidth: 448,
+    borderRadius: 24,
+    padding: 22,
+    gap: 15,
     backgroundColor: colors.surface,
   },
-  label: {
-    color: colors.text,
-    fontSize: 14,
-  },
+  brand: { color: colors.lavender, fontSize: 30, fontWeight: "800" },
+  intro: { gap: 7, marginTop: 12, marginBottom: 10 },
+  title: { color: colors.text, fontSize: 28, fontWeight: "800", letterSpacing: -0.55 },
+  muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  label: { color: colors.text, fontSize: 14, marginBottom: 3 },
   input: {
-    minHeight: 44,
-    borderRadius: 10,
-    borderColor: colors.strongBorder,
+    minHeight: 48,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderColor: colors.border,
+    borderRadius: 12,
     backgroundColor: colors.field,
     color: colors.text,
     fontSize: 16,
   },
-  actions: {
+  options: {
     flexDirection: "row",
     flexWrap: "wrap",
-    alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    alignItems: "center",
+    columnGap: 12,
   },
-  button: {
-    minHeight: 42,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    backgroundColor: colors.lavender,
-    marginLeft: "auto",
-  },
-  buttonText: {
-    color: colors.background,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  outlineButton: {
+  checkbox: { minHeight: 44, gap: 8 },
+  button: { width: "100%", minHeight: 48, borderRadius: 12 },
+  divider: { flexDirection: "row", alignItems: "center", gap: 12 },
+  line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.strongBorder },
+  google: { gap: 8 },
+  googleButton: {
+    minHeight: 48,
+    gap: 10,
     borderWidth: 1,
     borderColor: colors.strongBorder,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
+    borderRadius: 12,
+    backgroundColor: colors.field,
   },
-  feedback: {
-    color: colors.lime,
-    fontSize: 13,
-    lineHeight: 18,
+  googleLabel: { color: colors.text, fontSize: 15 },
+  center: { textAlign: "center" },
+  feedback: { color: colors.lime, fontSize: 14, lineHeight: 20 },
+  errorText: { color: colors.error },
+  footer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    flexWrap: "wrap",
+    columnGap: 5,
   },
-  errorText: {
-    color: colors.error,
-  },
-  links: {
-    gap: 13,
-    paddingTop: 6,
-  },
-  smallText: {
-    color: colors.muted,
-    fontSize: 12,
-  },
-  linkText: {
-    color: colors.lavender,
-    fontSize: 13,
-  },
+  link: { minHeight: 44, justifyContent: "center" },
+  linkText: { color: colors.lavender, fontSize: 14 },
 });
