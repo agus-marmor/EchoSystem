@@ -54,7 +54,31 @@ The phone must be able to open the API's `/health` endpoint. The Metro tunnel de
 - Tap **Search** in the header to search Deezer through Express.
 - Open **Profile Settings** to edit the account's profile.
 - Tap **Forgot your password?** on the sign-in screen to get a link to the existing web reset form.
-- **Continue with Google** appears in native builds outside Expo Go. The build must register `echosystem://`, and Google must be configured on the API with a callback URL the phone can reach. See [Better Auth's Expo guide](https://better-auth.com/docs/integrations/expo) and the [API Google setup](../api/README.md#google-login).
+- **Continue with Google** uses a development build on the phone. See [Test Google sign-in on iPhone](#test-google-sign-in-on-iphone).
+
+## Test Google sign-in on iPhone
+
+Use the Expo account associated with this project and an Apple Developer team that can sign iOS device builds. From the repository root in PowerShell:
+
+```powershell
+cd mobile\app
+npm.cmd ci
+npx.cmd eas-cli@latest login
+npx.cmd eas-cli@latest device:create
+npx.cmd eas-cli@latest build --platform ios --profile development
+```
+
+Follow the registration link on the iPhone, select that device when EAS provisions the build, and install the finished build from the EAS link. Enable Developer Mode on the iPhone if prompted. See [Expo's iOS device build guide](https://docs.expo.dev/tutorial/eas/ios-development-build-for-devices/).
+
+Set `EXPO_PUBLIC_API_URL` in `.env.local` to the HTTPS API URL that the phone can reach. The API must have Google OAuth configured. Its Google OAuth web client must list the API's `/api/auth/callback/google` URL, such as `https://api.echosystem.social/api/auth/callback/google` for production. Better Auth returns to `echosystem://` after processing that callback. The Google client secret belongs in the API environment. See the [API Google setup](../api/README.md#google-login).
+
+Once the build is installed, start Metro from `mobile/app` with the PC and iPhone on the same network:
+
+```powershell
+npx.cmd expo start --dev-client
+```
+
+Scan the Metro QR to open the project in the installed development build. Sign out if needed, tap **Continue with Google**, and confirm the browser returns to EchoSystem with a signed-in session.
 
 ## Editing
 

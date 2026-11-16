@@ -8,6 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
+      "bundleIdentifier": "social.echosystem.mobile",
       "supportsTablet": true
     },
     "android": {
