@@ -13,7 +13,6 @@ export const VERIFICATION_RETURN_URL = `${webUrl}/login`;
 export const PASSWORD_RESET_URL = `${webUrl}/reset-password`;
 
 const scheme = "echosystem";
-export const GOOGLE_RETURN_URL = `${scheme}://`;
 
 export const authClient = createAuthClient({
   baseURL: API_URL,
