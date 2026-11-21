@@ -45,11 +45,36 @@ describe("MusicBrainz recording search", () => {
   it("does not cache failures and can retry after upstream throttling", async () => {
     const fetchImpl = vi.fn()
       .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: false, status: 503 })
       .mockResolvedValueOnce(response());
-    const service = createMusicBrainzService({ fetchImpl, acquire: async () => {} });
+    const service = createMusicBrainzService({ fetchImpl, acquire: async () => {}, sleep: async () => {} });
     await expect(service.searchByGenre("rock")).rejects.toMatchObject({ status: 503 });
     await expect(service.searchByGenre("rock")).resolves.toEqual({ count: 0, recordings: [] });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+  });
+
+  it("backs off after a transient refusal and respects Retry-After", async () => {
+    const sleep = vi.fn(async () => {});
+    const acquire = vi.fn(async () => {});
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, headers: new Headers({ "Retry-After": "7" }) })
+      .mockResolvedValueOnce(response());
+    const service = createMusicBrainzService({ fetchImpl, acquire, sleep });
+    await expect(service.searchByGenre("rock")).resolves.toEqual({ count: 0, recordings: [] });
+    expect(sleep).toHaveBeenCalledExactlyOnceWith(7000);
+    expect(acquire).toHaveBeenCalledTimes(2);
+  });
+
+  it("surfaces a long retry delay without retrying prematurely", async () => {
+    const sleep = vi.fn(async () => {});
+    const fetchImpl = vi.fn(async () => ({
+      ok: false, status: 429, headers: new Headers({ "Retry-After": "120" }),
+    }));
+    const service = createMusicBrainzService({ fetchImpl, sleep });
+    await expect(service.searchByGenre("rock")).rejects.toMatchObject({ status: 503 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
   });
 
   it("rejects malformed upstream data", async () => {

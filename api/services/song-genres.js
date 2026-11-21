@@ -1,6 +1,10 @@
 import { musicBrainzService, recordingGenreTags } from "./musicbrainz.js";
 
-export async function getSongGenres(isrc, musicBrainz = musicBrainzService) {
+export async function getSongGenres(
+  isrc,
+  musicBrainz = musicBrainzService,
+  { propagateErrors = false } = {}
+) {
   if (typeof isrc !== "string" || !/^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/.test(isrc)) return {};
 
   try {
@@ -28,7 +32,8 @@ export async function getSongGenres(isrc, musicBrainz = musicBrainzService) {
       musicBrainzRecordingId: recording.id,
       genresFetchedAt: new Date(),
     };
-  } catch {
+  } catch (error) {
+    if (propagateErrors) throw error;
     // Optional enrichment must not prevent saving a review during provider outages.
     return {};
   }

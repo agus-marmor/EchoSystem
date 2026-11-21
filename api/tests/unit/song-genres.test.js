@@ -32,4 +32,10 @@ describe("Optional song genre enrichment", () => {
       findByIsrc: async () => { throw new Error("Timeout"); },
     })).toEqual({});
   });
+
+  it("lets the backfill distinguish provider failures from unmatched metadata", async () => {
+    const error = new Error("Provider unavailable");
+    const source = { findByIsrc: async () => { throw error; } };
+    await expect(getSongGenres(isrc, source, { propagateErrors: true })).rejects.toBe(error);
+  });
 });

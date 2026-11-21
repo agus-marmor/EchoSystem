@@ -10,6 +10,7 @@ import mongoose from "mongoose";
 import Song from "../../../models/song.js";
 import { validators } from "../../../database/validators.js";
 import { backfillSongGenres } from "../../../services/backfill-song-genres.js";
+import { MusicBrainzError } from "../../../services/musicbrainz.js";
 
 const fixtureIds = [];
 
@@ -90,6 +91,15 @@ afterAll(async () => {
 });
 
 describe("Song model", () => {
+  it("reports provider failures separately and leaves songs eligible for retry", async () => {
+    await Song.create(createSong());
+    const failed = await backfillSongGenres(Song.collection, {
+      enrich: async () => { throw new MusicBrainzError(503, "Provider unavailable"); },
+    });
+    expect(failed).toMatchObject({ processed: 1, failed: 1, unmatched: 0, updated: 0 });
+    expect(await backfillSongGenres(Song.collection, { enrich: async () => ({}) }))
+      .toMatchObject({ processed: 1, failed: 0, unmatched: 1 });
+  });
   it("backfills an existing song once and preserves its original timestamps", async () => {
     const saved = await Song.create(createSong());
     const enrichment = {

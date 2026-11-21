@@ -1,7 +1,8 @@
 import { getSongGenres } from "./song-genres.js";
+import { MusicBrainzError } from "./musicbrainz.js";
 
 export async function backfillSongGenres(collection, {
-  enrich = getSongGenres,
+  enrich = (isrc) => getSongGenres(isrc, undefined, { propagateErrors: true }),
   limit = 100,
   dryRun = false,
 } = {}) {
@@ -14,13 +15,21 @@ export async function backfillSongGenres(collection, {
     genreSource: { $exists: false },
     $or: [{ genres: { $exists: false } }, { genres: { $size: 0 } }],
   };
-  const summary = { processed: 0, matched: 0, updated: 0, unmatched: 0, dryRun };
+  const summary = { processed: 0, matched: 0, updated: 0, unmatched: 0, failed: 0, dryRun };
   const cursor = collection.find(eligible, { projection: { _id: 1, isrc: 1 } })
     .sort({ _id: 1 }).limit(limit);
   try {
     for await (const song of cursor) {
       summary.processed++;
-      const metadata = await enrich(song.isrc);
+      let metadata;
+      try {
+        metadata = await enrich(song.isrc);
+      } catch (error) {
+        // Provider failures stay eligible for a later run and are reported separately.
+        if (!(error instanceof MusicBrainzError)) throw error;
+        summary.failed++;
+        continue;
+      }
       if (!metadata.genres?.length) {
         summary.unmatched++;
         continue;

@@ -49,7 +49,12 @@ validator update. Then enrich existing songs with
 Use `--dry-run` to preview matches without writing.
 Each run processes at most the specified number of eligible songs in ID order.
 Songs with existing genre metadata are skipped, including on repeated runs.
-Unmatched songs remain eligible for a later retry. When more than the limit
+Unmatched songs remain eligible for a later retry.
+The summary reports provider errors under `failed`, separately from `unmatched`.
+MusicBrainz 429/503 responses receive up to two retries with backoff. Short
+`Retry-After` delays are honored; delays over 30 seconds are surfaced as failures.
+
+When more than the limit
 remain unmatched at the beginning of the collection, increase the limit to reach
 later songs (maximum 10000).
 

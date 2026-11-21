@@ -29,11 +29,12 @@ export function createMusicBrainzService({
   acquire = createRateLimiter({ maxRequests: 1, windowMs: 1100, now }), // MusicBrainz allows 1 request per second, but we add a small buffer to avoid hitting the limit.
   cacheTtlMs = 60 * 60_000, // 1 hour
   timeoutMs = 5000, // 5 seconds
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 } = {}) {
   const cache = new Map();
   const pending = new Map();
 
-  async function fetchRecordings(query, page, limit) {
+  async function fetchRecordings(query, page, limit, attempt = 0) {
     await acquire();
     const url = new URL("https://musicbrainz.org/ws/2/recording/");
     url.searchParams.set("query", query);
@@ -59,6 +60,18 @@ export function createMusicBrainzService({
     }
 
     if ([429, 503].includes(response.status)) {
+      const retryAfter = response.headers?.get("retry-after");
+      const seconds = retryAfter === null || retryAfter === undefined ? NaN : Number(retryAfter);
+      const requestedDelay = Number.isFinite(seconds)
+        ? seconds * 1000
+        : Date.parse(retryAfter) - now();
+      const delay = Math.max(2000 * 2 ** attempt, Number.isFinite(requestedDelay) ? requestedDelay : 0);
+      // Retry transient refusals twice. Each attempt also acquires the shared limiter.
+      // Long Retry-After values are surfaced to the caller instead of blocking a request.
+      if (attempt < 2 && delay <= 30000) {
+        await sleep(delay);
+        return fetchRecordings(query, page, limit, attempt + 1);
+      }
       throw new MusicBrainzError(503, "MusicBrainz is temporarily unavailable");
     }
     if (!response.ok) {
