@@ -125,18 +125,54 @@ describe("Authentication indexes", () => {
         .toEqual(input);
 
       const expectations = {
-        user: ["unique_auth_email"],
-        session: ["unique_session_token", "sessions_by_user"],
-        account: ["accounts_by_user", "account_provider_identity"],
-        verification: ["verification_by_identifier"],
+        user: [{ key: { email: 1 }, unique: true }],
+        session: [{ key: { token: 1 }, unique: true }, { key: { userId: 1 } }],
+        account: [{ key: { userId: 1 } }, { key: { providerId: 1, accountId: 1 } }],
+        verification: [{ key: { identifier: 1 } }],
       };
 
-      for (const [collection, names] of Object.entries(expectations)) {
+      for (const [collection, definitions] of Object.entries(expectations)) {
         const indexes = await db.collection(collection).indexes();
 
-        for (const name of names) {
-          expect(indexes.some((index) => index.name === name)).toBe(true);
+        for (const definition of definitions) {
+          expect(indexes).toEqual(expect.arrayContaining([expect.objectContaining(definition)]));
         }
+      }
+    });
+
+    it("preserves equivalent adapter-created indexes under different names", async () => {
+      const prefix = "auth_indexes_" + randomUUID().replaceAll("-", "") + "_";
+      const db = mongoose.connection.db;
+      const collections = ["user", "session", "account", "verification"];
+      const mappedDb = { collection: (name) => db.collection(prefix + name) };
+      try {
+        const users = mappedDb.collection("user");
+        await users.createIndex({ email: 1 }, { name: "user_email_uidx", unique: true });
+        await users.insertOne({ email: "adapter-index@example.invalid" });
+        await setupAuthIndexes(mappedDb);
+        await setupAuthIndexes(mappedDb);
+        expect((await users.indexes()).map((index) => index.name)).toEqual(["_id_", "user_email_uidx"]);
+        expect(await users.countDocuments()).toBe(1);
+        await expect(users.insertOne({ email: "adapter-index@example.invalid" }))
+          .rejects.toMatchObject({ code: 11000 });
+      } finally {
+        for (const name of collections) await mappedDb.collection(name).drop().catch((error) => {
+          if (error.code !== 26) throw error;
+        });
+      }
+    });
+
+    it("does not accept a partial index as full email uniqueness", async () => {
+      const name = "auth_partial_" + randomUUID().replaceAll("-", "");
+      const collection = mongoose.connection.db.collection(name);
+      try {
+        await collection.createIndex({ email: 1 }, {
+          name: "unique_auth_email", unique: true,
+          partialFilterExpression: { email: { $type: "string" } },
+        });
+        await expect(setupAuthIndexes({ collection: () => collection })).rejects.toMatchObject({ code: 86 });
+      } finally {
+        await collection.drop();
       }
     });
   });
