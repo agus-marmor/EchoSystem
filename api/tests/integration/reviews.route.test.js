@@ -14,6 +14,10 @@ import express from "express";
 import request from "supertest";
 import mongoose from "mongoose";
 
+vi.mock("../../services/song-genres.js", () => ({
+  getSongGenres: vi.fn(async () => ({})),
+}));
+
 // Mock authentication so tests don't require Better Auth login.
 const testUsers = vi.hoisted(() => ({ ids: [] }));
 
@@ -49,6 +53,7 @@ vi.mock("../../services/deezer.js", () => {
 
 import reviewRouter from "../../routes/reviews.js";
 import { deezerService, DeezerError } from "../../services/deezer.js";
+import { getSongGenres } from "../../services/song-genres.js";
 import Song from "../../models/song.js";
 import Review from "../../models/review.js";
 import Profile from "../../models/profile.js";
@@ -199,6 +204,16 @@ afterAll(async () => {
 });
 
 describe("POST /api/reviews - MongoDB transactions", () => {
+  it("saves optional genre metadata alongside a newly reviewed song", async () => {
+    getSongGenres.mockResolvedValueOnce({
+      genres: ["rock"], genreSource: "musicbrainz",
+      musicBrainzRecordingId: "12345678-1234-1234-1234-123456789012",
+      genresFetchedAt: new Date(),
+    });
+    const response = await postReview();
+    expect(response.status).toBe(201);
+    expect((await Song.findOne(songFilter)).genres).toEqual(["rock"]);
+  });
 
   // TEST 1
   it("creates a new Song and its first Review", async () => {

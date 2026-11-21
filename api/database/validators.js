@@ -226,6 +226,18 @@ export const validators = {
                 metadataFetchedAt: {
                     bsonType: "date",
                 },
+                genres: {
+                    bsonType: "array",
+                    maxItems: 20,
+                    uniqueItems: true,
+                    items: { bsonType: "string", minLength: 1, maxLength: 50, pattern: "^[a-z0-9][a-z0-9 &/-]*$" },
+                },
+                genreSource: { enum: ["musicbrainz"] },
+                musicBrainzRecordingId: {
+                    bsonType: "string",
+                    pattern: "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$",
+                },
+                genresFetchedAt: { bsonType: "date" },
                 createdAt: {
                     bsonType: "date",
                 },

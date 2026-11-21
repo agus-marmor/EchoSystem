@@ -1,11 +1,30 @@
 import { Router } from "express";
 import Song from "../models/song.js";
 import Review from "../models/review.js";
-import { deezerService, DeezerError } from "../services/deezer.js";
+import { DeezerError } from "../services/deezer.js";
+import { MusicBrainzError, recordingGenreTags } from "../services/musicbrainz.js";
+import { genreDiscoveryService } from "../services/genre-discovery.js";
 
 const router = Router();
 
-const genres = ["indie", "rock", "pop", "electronic", "hip hop", "rnb", "jazz", "metal", "latin", "classical", "folk"];
+router.get("/discover", async (req, res, next) => {
+  const rawPage = req.query.page;
+  if (rawPage !== undefined && (typeof rawPage !== "string" || !/^[1-9]\d*$/.test(rawPage))) {
+    return res.status(400).json({ error: "Provide a page from 1 to 100" });
+  }
+  try {
+    const result = await genreDiscoveryService.search(
+      req.query.genre, rawPage === undefined ? 1 : Number(rawPage)
+    );
+    return res.json(result);
+  } catch (error) {
+    if (error instanceof MusicBrainzError || error instanceof DeezerError) {
+      if (error.status === 503) res.set("Retry-After", "5");
+      return res.status(error.status).json({ error: error.message });
+    }
+    next(error);
+  }
+});
 
 // calculate the community score from every saved review, not a page of results
 router.get("/ratings", async (req, res, next) => {
@@ -50,31 +69,38 @@ router.get("/ratings", async (req, res, next) => {
   }
 });
 
-// choose a deezer search result that has no reviews on echosystem
+// Sample verified genre matches and exclude tracks with existing reviews.
 router.get("/surprise", async (req, res, next) => {
   try {
     const genre = req.query.genre;
-    if (typeof genre !== "string" || !genres.includes(genre)) {
+    if (typeof genre !== "string" || !Object.hasOwn(recordingGenreTags, genre)) {
       return res.status(400).json({ error: "Choose a supported genre" });
     }
 
-    const startPage = 1 + Math.floor(Math.random() * 5);
-    const candidates = [];
+    const firstPage = await genreDiscoveryService.search(genre, 1);
+    const candidates = new Map(firstPage.tracks.map((track) => [track.trackId, track]));
+    const pageCount = Math.min(5, Math.ceil(firstPage.recordingTotal / firstPage.pageSize));
+    const remainingPages = Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => i + 2);
 
-    for (let offset = 0; offset < 3; offset++) {
-      const page = ((startPage + offset - 1) % 5) + 1;
-      const result = await deezerService.search(genre, page, 25);
-      candidates.push(...result.tracks.filter((song) => /^[1-9]\d*$/.test(song.trackId)));
+    // Fetch at most two additional pages, sharing discovery's cache and limiter.
+    for (let offset = 0; offset < 2 && remainingPages.length; offset++) {
+      const index = Math.floor(Math.random() * remainingPages.length);
+      const [page] = remainingPages.splice(index, 1);
+      const result = await genreDiscoveryService.search(genre, page);
+      for (const track of result.tracks) candidates.set(track.trackId, track);
     }
 
-    const ids = [...new Set(candidates.map((song) => song.trackId))];
+    const ids = [...candidates.keys()];
+    if (!ids.length) {
+      return res.status(404).json({ error: "No unreviewed tracks found in this sample. Try again." });
+    }
     const existing = await Song.find({ provider: "deezer", providerTrackId: { $in: ids } })
       .select("_id providerTrackId")
       .lean();
     const reviewedIds = await Review.distinct("songId", { songId: { $in: existing.map((song) => song._id) } });
     const reviewed = new Set(reviewedIds.map(String));
     const taken = new Set(existing.filter((song) => reviewed.has(String(song._id))).map((song) => song.providerTrackId));
-    const unreviewed = candidates.filter((song) => !taken.has(song.trackId));
+    const unreviewed = [...candidates.values()].filter((song) => !taken.has(song.trackId));
 
     if (!unreviewed.length) {
       return res.status(404).json({ error: "No unreviewed tracks found in this sample. Try again." });
@@ -83,7 +109,8 @@ router.get("/surprise", async (req, res, next) => {
     const track = unreviewed[Math.floor(Math.random() * unreviewed.length)];
     return res.json({ track, genre, unratedOnEchoSystem: true });
   } catch (error) {
-    if (error instanceof DeezerError) {
+    if (error instanceof DeezerError || error instanceof MusicBrainzError) {
+      if (error.status === 503) res.set("Retry-After", "5");
       return res.status(error.status).json({ error: error.message });
     }
     next(error);

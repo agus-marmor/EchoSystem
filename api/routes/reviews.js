@@ -7,6 +7,7 @@ import Review from "../models/review.js";
 import Profile from "../models/profile.js";
 import { requireSession } from "../middleware/require-session.js";
 import { deezerService, DeezerError } from "../services/deezer.js";
+import { getSongGenres } from "../services/song-genres.js";
 import ReviewLike from "../models/review-like.js";
 import ReviewComment from "../models/review-comment.js";
 import { updateReviewLike } from "../services/review-likes.js";
@@ -123,6 +124,7 @@ router.post("/", requireSession, async (req, res, next) => {
       // Reuse fetched metadata across retries and keep network calls outside the transaction.
       if (!song && !metadata) {
         metadata = await deezerService.getTrack(trackId);
+        Object.assign(metadata, await getSongGenres(metadata.isrc));
 
         const songDraft = new Song(metadata);
 

@@ -25,6 +25,83 @@ tags:
       documentation for SDK behavior and additional endpoints.
 
 paths:
+  /api/music/discover:
+    get:
+      operationId: discoverGenreTracks
+      summary: Discover Deezer tracks by MusicBrainz recording genre
+      description: >
+        Returns readable Deezer tracks matched by exact ISRC from tagged MusicBrainz
+        recordings. Browsing creates no song records. Pages contain up to ten
+        MusicBrainz candidates and may yield fewer tracks or no matches.
+        Results are cached for one hour per API process.
+      tags: [Music]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/DiscoveryGenre"
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 1 }
+      responses:
+        "200":
+          description: Matched tracks and MusicBrainz candidate pagination.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [genre, page, pageSize, recordingTotal, hasMore, tracks]
+                properties:
+                  genre: { type: string }
+                  page: { type: integer }
+                  pageSize: { type: integer, const: 10 }
+                  recordingTotal:
+                    type: integer
+                    description: MusicBrainz candidate count before Deezer matching.
+                  hasMore: { type: boolean }
+                  tracks:
+                    type: array
+                    items: { $ref: "#/components/schemas/MusicSearchTrack" }
+        "400":
+          description: Unsupported genre or invalid pagination.
+        "502":
+          description: Invalid response or connection failure from a metadata provider.
+        "503":
+          description: Metadata provider temporarily unavailable. Retry after five seconds.
+        "504":
+          description: Metadata provider request timed out.
+  /api/music/surprise:
+    get:
+      operationId: surpriseGenreTrack
+      summary: Pick an unreviewed track from verified genre matches
+      description: >
+        Samples at most three discovery pages from the first five MusicBrainz
+        candidate pages. Excludes tracks that have reviews at query time.
+        A 404 describes this bounded sample and does not exhaust the catalog.
+      tags: [Music]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/DiscoveryGenre"
+      responses:
+        "200":
+          description: A randomly chosen, verified genre match with no reviews.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [track, genre, unratedOnEchoSystem]
+                properties:
+                  track: { $ref: "#/components/schemas/MusicSearchTrack" }
+                  genre: { type: string }
+                  unratedOnEchoSystem: { type: boolean, const: true }
+        "400":
+          description: Unsupported genre.
+        "404":
+          description: No eligible tracks in the sample.
+        "502":
+          description: Invalid response or connection failure from a metadata provider.
+        "503":
+          description: Metadata provider temporarily unavailable. Retry after five seconds.
+        "504":
+          description: Metadata provider request timed out.
   /api/music/search:
     get:
       operationId: searchMusic
@@ -1777,6 +1854,13 @@ components:
         total: { type: integer, minimum: 0 }
         hasMore: { type: boolean }
   parameters:
+    DiscoveryGenre:
+      name: genre
+      in: query
+      required: true
+      schema:
+        type: string
+        enum: [indie, rock, pop, electronic, "hip hop", rnb, jazz, metal, latin, classical, folk]
     Page:
       name: page
       in: query

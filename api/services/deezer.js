@@ -1,5 +1,5 @@
-const WINDOW_MS = 5_000;
-const MAX_REQUESTS = 50;
+import { createRateLimiter } from "./rate-limiter.js";
+export { createRateLimiter } from "./rate-limiter.js";
 const CACHE_TTL_MS = 5 * 60_000;
 const MAX_CACHE_ENTRIES = 200;
 
@@ -10,35 +10,6 @@ export class DeezerError extends Error {
     this.status = status;
     this.code = code;
   }
-}
-
-// FIFO reservations; all requests from this instance use the same clock/window.
-export function createRateLimiter({
-  maxRequests = MAX_REQUESTS,
-  windowMs = WINDOW_MS,
-  now = Date.now,
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-} = {}) {
-  const timestamps = [];
-  let queue = Promise.resolve();
-
-  return function acquire() {
-    const reservation = queue.then(async () => {
-      while (true) {
-        const current = now();
-        while (timestamps.length && timestamps[0] <= current - windowMs) {
-          timestamps.shift();
-        }
-        if (timestamps.length < maxRequests) {
-          timestamps.push(current);
-          return;
-        }
-        await sleep(Math.max(1, timestamps[0] + windowMs - current));
-      }
-    });
-    queue = reservation.catch(() => {}); // a failed reservation cannot block others
-    return reservation;
-  };
 }
 
 function mapTrack(track) {
@@ -143,6 +114,22 @@ export function createDeezerService({
       throw new DeezerError(400, "INVALID_TRACK_ID", "Invalid Deezer track ID");
     }
 
+    return fetchTrack(trackId);
+  }
+
+  async function getTrackByIsrc(isrc) {
+    if (typeof isrc !== "string" || !/^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/.test(isrc)) {
+      throw new DeezerError(400, "INVALID_ISRC", "Invalid ISRC");
+    }
+    try {
+      return await fetchTrack("isrc:" + isrc, isrc);
+    } catch (error) {
+      if (error instanceof DeezerError && error.code === "TRACK_NOT_FOUND") return null;
+      throw error;
+    }
+  }
+
+  async function fetchTrack(trackId, expectedIsrc) {
     // Share the existing rate limiter with music search.
     await acquire();
 
@@ -192,7 +179,8 @@ export function createDeezerService({
 
     // Verify the returned track and required metadata.
     if (
-      String(track?.id) !== trackId ||
+      !/^[1-9]\d*$/.test(String(track?.id)) ||
+      (!expectedIsrc && String(track.id) !== trackId) ||
       typeof track.title !== "string" ||
       !track.title.trim() ||
       !Number.isSafeInteger(track.duration) ||
@@ -207,6 +195,10 @@ export function createDeezerService({
       typeof track.link !== "string"
     ) {
       throw new DeezerError(502, "DEEZER_BAD_RESPONSE", "Incomplete track metadata");
+    }
+
+    if (expectedIsrc && (track.readable !== true || track.isrc?.toUpperCase() !== expectedIsrc)) {
+      return null;
     }
 
     // Map Deezer's field names to our Song schema.
@@ -241,7 +233,7 @@ export function createDeezerService({
   }
 
 
-  return { search, getTrack };
+  return { search, getTrack, getTrackByIsrc };
 }
 
 // One shared service per backend process, imported by the music route.

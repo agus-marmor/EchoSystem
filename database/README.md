@@ -38,6 +38,26 @@ Songs include provider IDs, title, optional ISRC and version, artist,
 release, duration, explicit flag, external URL, and metadata timestamps.
 The release object represents an album, EP, or single.
 
+Optional genre fields are `genres`, `genreSource` (musicbrainz),
+`musicBrainzRecordingId`, and `genresFetchedAt`. Genres are derived from
+supported tags on an unambiguous recording with the song's ISRC.
+Old song documents remain valid when these fields are absent.
+
+After deploying the genre changes, run `npm run db:setup` to apply the additive
+validator update. Then enrich existing songs with
+`npm run db:backfill-genres -- --limit=100` in the API environment.
+Use `--dry-run` to preview matches without writing.
+Each run processes at most the specified number of eligible songs in ID order.
+Songs with existing genre metadata are skipped, including on repeated runs.
+Unmatched songs remain eligible for a later retry. When more than the limit
+remain unmatched at the beginning of the collection, increase the limit to reach
+later songs (maximum 10000).
+
+The backfill calls MusicBrainz through the shared limiter and cache. It updates
+only optional genre metadata, rechecks eligibility before writing, and preserves
+the original creation and update timestamps. Run it separately from database
+setup so deployment does not depend on the external metadata service.
+
 Provider IDs are strings. A unique compound index on provider and
 providerTrackId prevents duplicate provider entries.
 

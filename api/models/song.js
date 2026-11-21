@@ -114,6 +114,20 @@ const songSchema = new mongoose.Schema(
       type: Date,
       required: true,
     },
+    genres: {
+      type: [{ type: String, trim: true, lowercase: true, minlength: 1, maxlength: 50 }],
+      default: undefined,
+      validate: {
+        validator: (values) => values.length <= 20 && new Set(values).size === values.length,
+        message: "Provide up to 20 unique genres.",
+      },
+    },
+    genreSource: { type: String, enum: ["musicbrainz"] },
+    musicBrainzRecordingId: {
+      type: String,
+      match: /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,
+    },
+    genresFetchedAt: Date,
   },
   {
     collection: "songs",

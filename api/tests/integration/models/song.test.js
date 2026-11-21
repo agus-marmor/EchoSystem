@@ -9,6 +9,7 @@ import {
 import mongoose from "mongoose";
 import Song from "../../../models/song.js";
 import { validators } from "../../../database/validators.js";
+import { backfillSongGenres } from "../../../services/backfill-song-genres.js";
 
 const fixtureIds = [];
 
@@ -89,6 +90,38 @@ afterAll(async () => {
 });
 
 describe("Song model", () => {
+  it("backfills an existing song once and preserves its original timestamps", async () => {
+    const saved = await Song.create(createSong());
+    const enrichment = {
+      genres: ["rock"], genreSource: "musicbrainz",
+      musicBrainzRecordingId: "12345678-1234-1234-1234-123456789012",
+      genresFetchedAt: new Date(),
+    };
+    const options = { enrich: async () => enrichment };
+    const preview = await backfillSongGenres(Song.collection, { ...options, dryRun: true });
+    expect(preview.matched).toBe(1);
+    expect((await Song.findById(saved._id)).genres).toBeUndefined();
+    expect((await backfillSongGenres(Song.collection, options)).updated).toBe(1);
+    expect((await backfillSongGenres(Song.collection, options)).processed).toBe(0);
+    const result = await Song.findById(saved._id);
+    expect(result.genres).toEqual(["rock"]);
+    expect(result.updatedAt).toEqual(saved.updatedAt);
+  });
+
+  it.each([["rock", "rock"], Array(21).fill("rock")])(
+    "rejects duplicate or excessive genre metadata",
+    async (...genres) => {
+      const song = new Song(createSong({ genres }));
+      await expect(song.validate()).rejects.toMatchObject({
+        errors: { genres: expect.anything() },
+      });
+    }
+  );
+
+  it("enforces genre validation on direct MongoDB writes", async () => {
+    const input = { ...createSong({ genres: ["rock", "rock"] }), createdAt: new Date(), updatedAt: new Date() };
+    await expect(Song.collection.insertOne(input)).rejects.toMatchObject({ code: 121 });
+  });
   describe("Persistence", () => {
     it("persists song metadata with string provider IDs", async () => {
       const input = createSong();

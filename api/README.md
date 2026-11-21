@@ -192,6 +192,33 @@ the old review uniqueness index so multiple anonymous reviews can coexist.
 
 ### Music search (Deezer)
 
+#### Genre discovery and Surprise Me
+
+`GET /api/music/discover?genre=rock&page=1` searches MusicBrainz recording tags,
+then matches readable Deezer tracks by exact ISRC. Each page checks ten candidate
+recordings, so its `tracks` array can be empty while `hasMore` is true.
+`recordingTotal` counts MusicBrainz candidates before matching.
+
+Supported genres are indie, rock, pop, electronic, hip hop, rnb, jazz, metal,
+latin, classical, and folk. Pages range from 1 to 100.
+
+`GET /api/music/surprise?genre=rock` samples up to three discovery pages from
+the first five candidate pages and randomly picks a track with no reviews.
+HTTP 404 means that sample has no eligible tracks.
+
+Discovery results are cached for one hour per API process. Concurrent identical
+requests share provider work. MusicBrainz requests share a limiter allowing
+one request every 1.1 seconds. Deployments with multiple API processes need a
+shared limiter to respect the per-IP limit.
+
+Discovery does not save songs. When a new song is saved for a review, optional
+recording genres are looked up using its ISRC. Unmatched, ambiguous, or unavailable
+metadata leaves the genre fields absent and allows review creation to proceed.
+Existing songs can be enriched with `npm run db:backfill-genres`.
+
+Provider failures return 502, temporary unavailability returns 503, and timeouts
+return 504. A 503 includes `Retry-After: 5`.
+
 `GET /api/music/search` searches Deezer tracks and returns normalized results.
 The route validates query parameters before calling the Deezer service.
 
