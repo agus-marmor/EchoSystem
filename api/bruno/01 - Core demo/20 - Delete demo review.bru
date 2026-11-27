@@ -1,0 +1,27 @@
+meta {
+  name: Delete demo review
+  type: http
+  seq: 20
+}
+
+delete {
+  url: {{baseUrl}}/api/reviews/{{demoReviewId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+}
+
+script:pre-request {
+  if (!bru.getVar("demoReviewId")) {
+    throw new Error("Run Create review successfully before this request.");
+  }
+}
+
+tests {
+  test("Delete demo review returns 204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

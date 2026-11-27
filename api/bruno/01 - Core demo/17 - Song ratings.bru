@@ -1,0 +1,33 @@
+meta {
+  name: Song ratings
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/music/ratings?trackIds={{trackId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+}
+
+script:pre-request {
+  if (!bru.getVar("demoReviewId")) {
+    throw new Error("Run Create review successfully before this request.");
+  }
+}
+
+tests {
+  test("Song ratings returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Song ratings response", function () {
+    expect(res.getStatus()).to.equal(200);
+    const stats = res.getBody().ratings[bru.getEnvVar("trackId")];
+      expect(stats.count).to.be.at.least(1);
+      expect(stats.average).to.be.within(1, 5);
+  });
+}

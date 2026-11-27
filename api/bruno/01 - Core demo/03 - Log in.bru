@@ -1,0 +1,42 @@
+meta {
+  name: Log in
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/auth/sign-in/email
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "{{email}}",
+    "password": "{{password}}"
+  }
+}
+
+script:pre-request {
+  bru.deleteVar("demoReviewId");
+  bru.deleteVar("demoCommentId");
+  if (!bru.getVar("email") || !bru.getVar("password")) {
+    throw new Error("Add email and password to your private demo environment.");
+  }
+}
+
+tests {
+  test("Log in returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Log in response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().user.emailVerified).to.equal(true);
+      bru.setVar("demoUserId", res.getBody().user.id);
+  });
+}

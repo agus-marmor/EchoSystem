@@ -1,0 +1,31 @@
+meta {
+  name: Unlike review
+  type: http
+  seq: 19
+}
+
+delete {
+  url: {{baseUrl}}/api/reviews/{{demoReviewId}}/like
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+}
+
+script:pre-request {
+  if (!bru.getVar("demoReviewId")) {
+    throw new Error("Run Create review successfully before this request.");
+  }
+}
+
+tests {
+  test("Unlike review returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Unlike review response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().likedByMe).to.equal(false);
+  });
+}

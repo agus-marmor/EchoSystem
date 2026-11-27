@@ -1,0 +1,31 @@
+meta {
+  name: Confirm review was deleted
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/api/reviews/{{demoReviewId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+}
+
+script:pre-request {
+  if (!bru.getVar("demoReviewId")) {
+    throw new Error("Run Create review successfully before this request.");
+  }
+}
+
+tests {
+  test("Confirm review was deleted returns 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+  test("Confirm review was deleted response", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getBody()).to.have.property("error");
+  });
+}

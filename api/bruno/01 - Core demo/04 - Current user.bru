@@ -1,0 +1,25 @@
+meta {
+  name: Current user
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/me
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+}
+
+tests {
+  test("Current user returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Current user response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().user.id).to.equal(bru.getVar("demoUserId"));
+  });
+}

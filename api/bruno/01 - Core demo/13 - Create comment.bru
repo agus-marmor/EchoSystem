@@ -1,0 +1,39 @@
+meta {
+  name: Create comment
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/reviews/{{demoReviewId}}/comments
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "text": "Demo comment: I enjoyed this track too."
+  }
+}
+
+script:pre-request {
+  if (!bru.getVar("demoReviewId")) {
+    throw new Error("Run Create review successfully before this request.");
+  }
+}
+
+tests {
+  test("Create comment returns 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+  test("Create comment response", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().comment.text).to.equal("Demo comment: I enjoyed this track too.");
+      bru.setVar("demoCommentId", res.getBody().comment._id);
+  });
+}

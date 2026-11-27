@@ -1,0 +1,26 @@
+meta {
+  name: Search music
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/music/search?q=Daft%20Punk&page=1&limit=3
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+}
+
+tests {
+  test("Search music returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Search music response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().tracks).to.be.an("array").that.is.not.empty;
+      expect(res.getBody().tracks[0].provider).to.equal("deezer");
+  });
+}

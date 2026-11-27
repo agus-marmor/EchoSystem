@@ -1,0 +1,33 @@
+meta {
+  name: Community feed
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/feed?page=1&limit=10
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+}
+
+script:pre-request {
+  if (!bru.getVar("demoReviewId")) {
+    throw new Error("Run Create review successfully before this request.");
+  }
+}
+
+tests {
+  test("Community feed returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Community feed response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().reviews).to.be.an("array");
+      expect(res.getBody().page).to.equal(1);
+      expect(res.getBody()).to.have.property("hasMore");
+  });
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Surprise Me
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/music/surprise?genre=electronic
+  body: none
+  auth: none
+}
+
+tests {
+  test("Surprise Me is available", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.have.property("track");
+    expect(res.getBody().genre).to.equal("electronic");
+  });
+}

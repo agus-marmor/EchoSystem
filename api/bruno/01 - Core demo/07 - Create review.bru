@@ -1,0 +1,44 @@
+meta {
+  name: Create review
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/reviews
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "provider": "deezer",
+    "trackId": "{{trackId}}",
+    "rating": 4.25,
+    "text": "EchoSystem demo review. The production and rhythm make this a memorable track."
+  }
+}
+
+script:pre-request {
+  bru.deleteVar("demoReviewId");
+  bru.deleteVar("demoCommentId");
+}
+
+tests {
+  test("Create review returns 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+  test("Create review response", function () {
+    expect(res.getStatus()).to.equal(201);
+    const review = res.getBody().review;
+      expect(review.profileId).to.equal(bru.getVar("demoProfileId"));
+      expect(review.rating).to.equal(4.25);
+      bru.setVar("demoReviewId", review._id);
+      bru.setVar("demoSongId", review.songId);
+  });
+}

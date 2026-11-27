@@ -1,0 +1,30 @@
+meta {
+  name: Log out
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/api/auth/sign-out
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("Log out returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Log out response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().success).to.equal(true);
+  });
+}

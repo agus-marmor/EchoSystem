@@ -1,0 +1,38 @@
+meta {
+  name: Reject invalid rating
+  type: http
+  seq: 10
+}
+
+patch {
+  url: {{baseUrl}}/api/reviews/{{demoReviewId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "rating": 6
+  }
+}
+
+script:pre-request {
+  if (!bru.getVar("demoReviewId")) {
+    throw new Error("Run Create review successfully before this request.");
+  }
+}
+
+tests {
+  test("Reject invalid rating returns 400", function () {
+    expect(res.getStatus()).to.equal(400);
+  });
+  test("Reject invalid rating response", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody()).to.have.property("error");
+  });
+}

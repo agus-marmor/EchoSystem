@@ -1,0 +1,19 @@
+meta {
+  name: Genre discovery
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/music/discover?genre=electronic&page=1
+  body: none
+  auth: none
+}
+
+tests {
+  test("Genre discovery is available", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.have.property("tracks");
+    expect(res.getBody().genre).to.equal("electronic");
+  });
+}

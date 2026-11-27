@@ -1,0 +1,26 @@
+meta {
+  name: My profile
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/profile/me
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+}
+
+tests {
+  test("My profile returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("My profile response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().profile.userId).to.equal(bru.getVar("demoUserId"));
+      bru.setVar("demoProfileId", res.getBody().profile._id);
+  });
+}

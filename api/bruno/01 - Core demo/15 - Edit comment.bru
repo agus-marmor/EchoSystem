@@ -1,0 +1,39 @@
+meta {
+  name: Edit comment
+  type: http
+  seq: 15
+}
+
+patch {
+  url: {{baseUrl}}/api/reviews/{{demoReviewId}}/comments/{{demoCommentId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "text": "Updated demo comment."
+  }
+}
+
+script:pre-request {
+  if (!bru.getVar("demoReviewId")) {
+    throw new Error("Run Create review successfully before this request.");
+  }
+  if (!bru.getVar("demoCommentId")) throw new Error("Create the demo comment first.");
+}
+
+tests {
+  test("Edit comment returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Edit comment response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().comment.text).to.equal("Updated demo comment.");
+  });
+}

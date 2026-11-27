@@ -1,0 +1,25 @@
+meta {
+  name: Auth health
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/auth/ok
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+}
+
+tests {
+  test("Auth health returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Auth health response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().ok).to.equal(true);
+  });
+}

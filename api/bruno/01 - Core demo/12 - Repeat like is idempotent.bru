@@ -1,0 +1,32 @@
+meta {
+  name: Repeat like is idempotent
+  type: http
+  seq: 12
+}
+
+put {
+  url: {{baseUrl}}/api/reviews/{{demoReviewId}}/like
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+}
+
+script:pre-request {
+  if (!bru.getVar("demoReviewId")) {
+    throw new Error("Run Create review successfully before this request.");
+  }
+}
+
+tests {
+  test("Repeat like is idempotent returns 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Repeat like is idempotent response", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().likedByMe).to.equal(true);
+      expect(res.getBody().count).to.equal(bru.getVar("demoLikeCount"));
+  });
+}

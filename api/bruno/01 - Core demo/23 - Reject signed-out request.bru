@@ -1,0 +1,25 @@
+meta {
+  name: Reject signed-out request
+  type: http
+  seq: 23
+}
+
+get {
+  url: {{baseUrl}}/api/me
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{webOrigin}}
+}
+
+tests {
+  test("Reject signed-out request returns 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+  test("Reject signed-out request response", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody().error).to.equal("Unauthorized");
+  });
+}
