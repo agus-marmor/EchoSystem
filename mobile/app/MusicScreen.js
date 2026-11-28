@@ -10,17 +10,12 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { getCommunityRatings, searchSongs } from "./api-client";
-import { EchoButton, EchoChip, SignalBackdrop, SignalWave } from "./EchoUI";
+import { EchoButton, SignalBackdrop, SignalWave } from "./EchoUI";
+import GenreChips from "./GenreChips";
+import { DEFAULT_GENRE } from "./genres";
+import CircleNotice from "./CircleNotice";
 import { ReviewComposer, SongArtwork } from "./ReviewComponents";
 import { colors } from "./theme";
-
-const genres = [
-  { label: "Indie", query: "indie" },
-  { label: "Electronic", query: "electronic" },
-  { label: "R&B", query: "rnb" },
-  { label: "Rock", query: "rock" },
-  { label: "Hip-hop", query: "hip hop" },
-];
 
 function SongRow({ song, rating, ratingStatus, onReview }) {
   const seconds = Math.floor(song.durationMs / 1000);
@@ -53,9 +48,9 @@ function SongRow({ song, rating, ratingStatus, onReview }) {
   );
 }
 
-export default function MusicScreen({ onEndSession }) {
-  const [input, setInput] = useState("");
-  const [search, setSearch] = useState({ query: "indie", page: 1 });
+export default function MusicScreen({ initialGenre, onEndSession }) {
+  const [input, setInput] = useState(initialGenre ?? "");
+  const [search, setSearch] = useState({ query: initialGenre ?? DEFAULT_GENRE, page: 1 });
   const [songs, setSongs] = useState([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -187,16 +182,7 @@ export default function MusicScreen({ onEndSession }) {
             />
           </View>
           <EchoButton onPress={() => submit(input)} isDisabled={!input.trim()}>Search music</EchoButton>
-          <View style={styles.genres}>
-            {genres.map(({ label, query }) => (
-              <EchoChip
-                key={query}
-                label={label}
-                selected={search.query.toLowerCase() === query}
-                onPress={() => submit(query)}
-              />
-            ))}
-          </View>
+          <GenreChips selected={search.query.toLowerCase()} onChoose={submit} />
           <SignalWave />
         </View>
       }
@@ -215,6 +201,9 @@ export default function MusicScreen({ onEndSession }) {
           {!loading && !error && hasMore && (
             <EchoButton size="sm" emphasis="outline" onPress={loadMore}>Load more</EchoButton>
           )}
+          <CircleNotice heading="Social features coming soon">
+            Friend activity and reviews will appear here when available.
+          </CircleNotice>
         </View>
       }
     />
@@ -275,11 +264,6 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     color: colors.text,
     fontSize: 16,
-  },
-  genres: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
   },
   song: {
     padding: 12,

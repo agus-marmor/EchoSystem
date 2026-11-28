@@ -51,11 +51,15 @@ EXPO_PUBLIC_WEB_URL=http://localhost:3000
 
 The phone must be able to open the API's `/health` endpoint. The Metro tunnel delivers the Expo bundle. Open verification and password reset links from Mailpit in the Windows browser when using the local web URL.
 
-- Tap **Search** in the header to search Deezer through Express.
+- In **Home**, pick a genre under **Explore by genre** to open matching tracks and community ratings in **Discover**. **Echo Shuffle** uses the same genres to find an unreviewed track.
+- **Home**, **Discover**, and **Profile** show where friend activity will appear when available.
+- On a review or comment you wrote, tap **Edit** to save changes or **Delete** to confirm removal. Open **My reviews** from your profile to find your own posts.
 - After verifying a new account and signing in, **My Profile** shows the username assigned by the API.
 - Open **Profile Settings** from **My Profile** or the account menu to edit the profile. Use **Reload profile** to fetch changes saved through the website.
 - Open **Create an account** to register in Expo Go. You can verify the email in Mailpit when testing locally, then sign in with email and password.
 - Tap **Forgot password?** to request an email. Open the link in your Windows browser to set a new password using the web reset form. Start the `web` service for local reset links.
+
+Run `node --test mobile/tests/genres.test.mjs` from the repository root with Node 24 to check the mobile, web and API genre catalogs together.
 
 ## Editing
 

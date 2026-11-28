@@ -67,14 +67,23 @@ export function getProfileReviews(profileId, page, signal) {
   return request(`/api/reviews?${params.toString()}`, { signal });
 }
 
-export async function createReview(input, signal) {
+async function sessionRequest(path, options) {
   const cookie = await authClient.getCookie();
-  return request("/api/reviews", {
-    method: "POST",
-    body: input,
-    cookie,
-    signal,
+  return request(path, { ...options, cookie });
+}
+
+export function createReview(input, signal) {
+  return sessionRequest("/api/reviews", { method: "POST", body: input, signal });
+}
+
+export function updateReview(reviewId, changes, signal) {
+  return sessionRequest(`/api/reviews/${encodeURIComponent(reviewId)}`, {
+    method: "PATCH", body: changes, signal,
   });
+}
+
+export function deleteReview(reviewId, signal) {
+  return sessionRequest(`/api/reviews/${encodeURIComponent(reviewId)}`, { method: "DELETE", signal });
 }
 
 export async function getReviewLikes(reviewId, signal) {
@@ -99,14 +108,24 @@ export function getReviewComments(reviewId, page, signal) {
   return request(`/api/reviews/${encodeURIComponent(reviewId)}/comments?${params}`, { signal });
 }
 
-export async function createReviewComment(reviewId, text, signal) {
-  const cookie = await authClient.getCookie();
-  return request(`/api/reviews/${encodeURIComponent(reviewId)}/comments`, {
+export function createReviewComment(reviewId, text, signal) {
+  return sessionRequest(`/api/reviews/${encodeURIComponent(reviewId)}/comments`, {
     method: "POST",
     body: { text },
-    cookie,
     signal,
   });
+}
+
+function commentPath(reviewId, commentId) {
+  return `/api/reviews/${encodeURIComponent(reviewId)}/comments/${encodeURIComponent(commentId)}`;
+}
+
+export function updateReviewComment(reviewId, commentId, text, signal) {
+  return sessionRequest(commentPath(reviewId, commentId), { method: "PATCH", body: { text }, signal });
+}
+
+export function deleteReviewComment(reviewId, commentId, signal) {
+  return sessionRequest(commentPath(reviewId, commentId), { method: "DELETE", signal });
 }
 
 export async function loadAccount(signal) {

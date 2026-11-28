@@ -19,7 +19,6 @@ import { Ionicons } from "@expo/vector-icons";
 import "./global.css";
 import ProfileScreen from "./ProfileScreen";
 import ProfileSettingsScreen from "./ProfileSettingsScreen";
-import FriendsScreen from "./FriendsScreen";
 import LoginScreen from "./LoginScreen";
 import MusicScreen from "./MusicScreen";
 import HomeScreen from "./HomeScreen";
@@ -32,8 +31,8 @@ import { authClient } from "./auth-client";
 const tabs = [
   { id: "home", label: "Home", icon: "home-outline", activeIcon: "home" },
   { id: "search", label: "Discover", icon: "search-outline", activeIcon: "search" },
-  { id: "shuffle", label: "Echo Shuffle", icon: "star" },
   { id: "profile", label: "Profile" },
+  { id: "shuffle", label: "Echo Shuffle", icon: "shuffle" },
 ];
 
 function Header({ screen, onNavigate, user, onEndSession, navigationDisabled }) {
@@ -53,28 +52,16 @@ function Header({ screen, onNavigate, user, onEndSession, navigationDisabled }) 
     <View style={styles.header}>
       <View style={styles.brandRow}>
         <EchoBrand />
-        <View style={styles.shortcuts}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Friends"
-            accessibilityState={{ selected: screen === "friends", disabled: navigationDisabled }}
-            disabled={navigationDisabled}
-            onPress={() => openScreen("friends")}
-            style={[styles.menuButton, screen === "friends" && styles.activeTab]}
-          >
-            <Ionicons name="people-outline" size={21} color={screen === "friends" ? colors.lime : colors.lavender} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open account menu"
-            accessibilityState={{ expanded: menuOpen, disabled: navigationDisabled }}
-            disabled={navigationDisabled}
-            onPress={() => setMenuOpen(true)}
-            style={styles.menuButton}
-          >
-            <Ionicons name="ellipsis-horizontal" size={22} color={colors.lavender} />
-          </Pressable>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open account menu"
+          accessibilityState={{ expanded: menuOpen, disabled: navigationDisabled }}
+          disabled={navigationDisabled}
+          onPress={() => setMenuOpen(true)}
+          style={styles.menuButton}
+        >
+          <Ionicons name="ellipsis-horizontal" size={22} color={colors.lavender} />
+        </Pressable>
       </View>
       <View style={styles.tabBar}>
         {tabs.map(({ id, label, icon, activeIcon }) => {
@@ -150,10 +137,6 @@ function Header({ screen, onNavigate, user, onEndSession, navigationDisabled }) 
               <Ionicons name="settings-outline" size={20} color={colors.lavender} />
               <Text style={styles.menuLabel}>Profile Settings</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => openScreen("friends")} style={styles.menuItem}>
-              <Ionicons name="people-outline" size={20} color={colors.lavender} />
-              <Text style={styles.menuLabel}>Friends</Text>
-            </Pressable>
             <Pressable accessibilityRole="button" onPress={logOut} style={styles.menuItem}>
               <Ionicons name="log-out-outline" size={20} color={colors.lavender} />
               <Text style={styles.menuLabel}>Log out</Text>
@@ -172,6 +155,7 @@ function SignedInScreens({ user, onEndSession }) {
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);
   const [homeAction, setHomeAction] = useState(null);
+  const [discoverGenre, setDiscoverGenre] = useState();
   const profileRequest = useRef(null);
   const profileSave = useRef(null);
   const profile = account?.profile;
@@ -217,10 +201,11 @@ function SignedInScreens({ user, onEndSession }) {
     return () => profileRequest.current?.abort();
   }, [reloadProfile]);
 
-  function navigate(nextScreen) {
+  function navigate(nextScreen, genre) {
     if (profileSave.current || (nextScreen === "profileSettings" && screen === nextScreen)) return;
 
     setHomeAction(null);
+    if (nextScreen === "search") setDiscoverGenre(genre);
     setScreen(nextScreen);
     if (nextScreen === "profile" || nextScreen === "profileSettings") {
       void reloadProfile();
@@ -277,9 +262,7 @@ function SignedInScreens({ user, onEndSession }) {
         />
       )}
 
-      {screen === "friends" && <FriendsScreen />}
-
-      {screen === "search" && <MusicScreen onEndSession={onEndSession} />}
+      {screen === "search" && <MusicScreen initialGenre={discoverGenre} onEndSession={onEndSession} />}
 
       {screen === "shuffle" && <ShuffleScreen onEndSession={onEndSession} />}
 
@@ -288,8 +271,7 @@ function SignedInScreens({ user, onEndSession }) {
           key={homeAction ?? "community"}
           profileId={profile?._id}
           onEndSession={onEndSession}
-          onDiscover={() => navigate("search")}
-          onFriends={() => navigate("friends")}
+          onDiscover={(genre) => navigate("search", genre)}
           startWithMyReviews={homeAction !== null}
           startReview={homeAction === "write"}
         />
@@ -468,10 +450,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-  },
-  shortcuts: {
-    flexDirection: "row",
-    gap: 6,
   },
   pressed: {
     opacity: 0.65,

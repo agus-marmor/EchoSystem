@@ -9,6 +9,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { EchoAvatar, EchoButton, SignalBackdrop } from "./EchoUI";
 import { colors } from "./theme";
+import CircleNotice from "./CircleNotice";
 
 export default function ProfileScreen({
   account,
@@ -96,12 +97,17 @@ export default function ProfileScreen({
         <View style={styles.reviewsCard}>
           <Ionicons name="chatbubbles-outline" size={22} color={colors.lavender} />
           <Text accessibilityRole="header" style={styles.sectionTitle}>My reviews and comments</Text>
-          <Text style={styles.muted}>Read your reviews and open their comment threads.</Text>
+          <Text style={styles.muted}>Edit your reviews or open their comment threads.</Text>
           <View style={styles.actions}>
             <EchoButton size="sm" emphasis="outline" onPress={onViewReviews}>My reviews</EchoButton>
             <EchoButton size="sm" onPress={onWriteReview}>Review a song</EchoButton>
           </View>
         </View>
+      )}
+      {profile && (
+        <CircleNotice title="My circle">
+          Friends and recommendations will appear here when social features are ready.
+        </CircleNotice>
       )}
     </ScrollView>
   );
