@@ -1,5 +1,4 @@
 import { createAuthClient } from "better-auth/react";
-import { deviceAuthorizationClient } from "better-auth/client/plugins";
 import { expoClient } from "@better-auth/expo/client";
 import * as SecureStore from "expo-secure-store";
 
@@ -18,7 +17,6 @@ const scheme = "echosystem";
 export const authClient = createAuthClient({
   baseURL: API_URL,
   plugins: [
-    deviceAuthorizationClient(),
     expoClient({
       scheme,
       storagePrefix: `echosystem_${API_URL.replace(/[^a-zA-Z0-9_.-]/g, "_")}`,

@@ -38,22 +38,49 @@ This starts:
 - MongoDB with persistent local storage
 - Mailpit development email inbox: http://localhost:8025
 
-### In case of this error:
+### Docker file access error on Windows
 
-"additional privileges requested: pass "--allow=fs.read=mobile\\app\\Dockerfile.dev" to grant requested privileges" 
+If Docker reports `additional privileges requested: pass "--allow=fs.read=mobile\app\Dockerfile.dev" to grant requested privileges`, run these commands from the repository root in PowerShell.
 
-Run these commands:
 ```powershell
 docker build -t echosystem-mobile -f ./mobile/app/Dockerfile.dev ./mobile/app
 docker compose up -d --no-build mobile
 docker compose watch --no-up mobile
 ```
 
-Then, in another terminal run these comands: 
-- cd to the root folder. Example: (cd C:\Users\deran\Echosystem)
+Keep Compose Watch running. Open another PowerShell window at the repository root to see the Expo QR code.
+
 ```powershell
+cd C:\Users\deran\EchoSystem
 docker compose logs --follow --tail 80 mobile
 ```
+
+### Test on your phone with Cloudflare Tunnel
+
+From the repository root, start the local API and open a tunnel to it.
+
+```powershell
+docker compose up -d --build api web mailpit
+docker run --rm cloudflare/cloudflared:latest tunnel --no-autoupdate --url http://host.docker.internal:5000
+```
+
+Keep the tunnel window open. Copy the HTTPS address ending in `.trycloudflare.com`. In another PowerShell window at the repository root, run `notepad mobile\app\.env.local` and set these values.
+
+```env
+EXPO_PUBLIC_API_URL=https://YOUR-NEW-TUNNEL.trycloudflare.com
+EXPO_PUBLIC_WEB_URL=http://localhost:3000
+```
+
+Replace the entire example API URL with the address you copied. If the file has other settings, keep them. Use `localhost:3000` for verification and password reset links opened on the PC.
+
+After saving, recreate mobile so Expo reads the new URL, then scan the QR code in the logs with your phone.
+
+```powershell
+docker compose up -d --build --force-recreate mobile
+docker compose logs --follow --tail 80 mobile
+```
+
+If the build hits the file access error above, use the manual build commands and add `--force-recreate` to their `docker compose up` line. If you start a new Cloudflare tunnel, update the API URL and recreate mobile again.
 
 ### Open the development environment
 

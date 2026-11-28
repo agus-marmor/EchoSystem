@@ -57,7 +57,7 @@ The phone must be able to open the API's `/health` endpoint. The Metro tunnel de
 - After verifying a new account and signing in, **My Profile** shows the username assigned by the API.
 - Open **Profile Settings** from **My Profile** or the account menu to edit the profile. Use **Reload profile** to fetch changes saved through the website.
 - Open **Create an account** to register in Expo Go. You can verify the email in Mailpit when testing locally, then sign in with email and password.
-- **Continue with Google** works in Expo Go when Google is enabled on the API and the web origin points to the same API. Open the website from the app, sign in with Google, enter the phone's eight-character code, approve it, return to Expo Go and tap **Finish sign-in**. The code expires after ten minutes. Set `WEB_ORIGIN` to the reachable website and `EXPO_PUBLIC_API_URL` to the reachable API. For a local API, the locally running web app must also target that same API.
+- Sign in to Expo Go with your verified email and password.
 - Tap **Forgot password?** to request an email. Open the link in your Windows browser to set a new password using the web reset form. Start the `web` service for local reset links.
 
 Run `node --test mobile/tests/genres.test.mjs` from the repository root with Node 24 to check the mobile, web and API genre catalogs together.
@@ -99,3 +99,47 @@ project volumes, including local MongoDB data.
 - [ ] Build song and rating screens
 - [x] Connect to backend API
 - [ ] Test mobile functionality
+
+### Docker file access error on Windows
+
+If Docker reports `additional privileges requested: pass "--allow=fs.read=mobile\app\Dockerfile.dev" to grant requested privileges`, run these commands from the repository root in PowerShell.
+
+```powershell
+docker build -t echosystem-mobile -f ./mobile/app/Dockerfile.dev ./mobile/app
+docker compose up -d --no-build mobile
+docker compose watch --no-up mobile
+```
+
+Keep Compose Watch running. Open another PowerShell window at the repository root to see the Expo QR code.
+
+```powershell
+cd C:\Users\deran\EchoSystem
+docker compose logs --follow --tail 80 mobile
+```
+
+### Test on your phone with Cloudflare Tunnel
+
+From the repository root, start the local API and open a tunnel to it.
+
+```powershell
+docker compose up -d --build api web mailpit
+docker run --rm cloudflare/cloudflared:latest tunnel --no-autoupdate --url http://host.docker.internal:5000
+```
+
+Keep the tunnel window open. Copy the HTTPS address ending in `.trycloudflare.com`. In another PowerShell window at the repository root, run `notepad mobile\app\.env.local` and set these values.
+
+```env
+EXPO_PUBLIC_API_URL=https://YOUR-NEW-TUNNEL.trycloudflare.com
+EXPO_PUBLIC_WEB_URL=http://localhost:3000
+```
+
+Replace the entire example API URL with the address you copied. If the file has other settings, keep them. Use `localhost:3000` for verification and password reset links opened on the PC.
+
+After saving, recreate mobile so Expo reads the new URL, then scan the QR code in the logs with your phone.
+
+```powershell
+docker compose up -d --build --force-recreate mobile
+docker compose logs --follow --tail 80 mobile
+```
+
+If the build hits the file access error above, use the manual build commands and add `--force-recreate` to their `docker compose up` line. If you start a new Cloudflare tunnel, update the API URL and recreate mobile again.
