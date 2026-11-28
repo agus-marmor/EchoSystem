@@ -10,7 +10,9 @@ import {
   View,
 } from "react-native";
 import { ControlField, Input, Label, TextField } from "heroui-native";
+import Constants from "expo-constants";
 import { EchoButton } from "./EchoUI";
+import { signInWithGoogle } from "./google-sign-in.mjs";
 import { colors } from "./theme";
 import {
   authClient,
@@ -153,6 +155,22 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
         type: "success",
         message: "If this email needs verification, a new link will be sent.",
       });
+    });
+  }
+
+  async function handleGoogleSignIn() {
+    if (Constants.executionEnvironment === "storeClient") {
+      showError("Google sign-in requires the installed EchoSystem development build. In Expo Go, sign in with email and password.");
+      return;
+    }
+    await runRequest("google", async () => {
+      const result = await signInWithGoogle(authClient);
+      if (result.error) {
+        showError(result.error);
+        return;
+      }
+      setPassword("");
+      await onSignedIn();
     });
   }
 
@@ -312,6 +330,16 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
               <Text style={styles.dividerText}>or</Text>
               <View style={styles.rule} />
             </View>
+          )}
+          {!isReset && (
+            <EchoButton
+              emphasis="outline"
+              style={styles.button}
+              onPress={handleGoogleSignIn}
+              isDisabled={isBusy}
+            >
+              {busyAction === "google" ? "Connecting to Google..." : "Continue with Google"}
+            </EchoButton>
           )}
           <View>
             <View style={styles.footer}>
