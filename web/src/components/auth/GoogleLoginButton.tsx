@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
-export default function GoogleLoginButton() {
+export default function GoogleLoginButton({ connectPhone = false }: { connectPhone?: boolean }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -15,8 +15,8 @@ export default function GoogleLoginButton() {
     try {
       const result = await authClient.signIn.social({
         provider: "google",
-        callbackURL: `${window.location.origin}/`,
-        errorCallbackURL: `${window.location.origin}/login`,
+        callbackURL: new URL(connectPhone ? "/mobile-login" : "/", window.location.origin).href,
+        errorCallbackURL: new URL(connectPhone ? "/mobile-login?failed=1" : "/login", window.location.origin).href,
       });
 
       if (result.error) {

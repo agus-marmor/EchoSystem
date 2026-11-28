@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { ControlField, Input, Label, TextField } from "heroui-native";
 import { EchoButton } from "./EchoUI";
+import GoogleDeviceLogin, { MOBILE_CLIENT_ID } from "./GoogleDeviceLogin";
 import { colors } from "./theme";
 import {
   authClient,
@@ -27,6 +28,7 @@ const duplicateEmailCodes = new Set([
 
 export default function LoginScreen({ onSignedIn, initialNotice }) {
   const [mode, setMode] = useState("login");
+  const [deviceGrant, setDeviceGrant] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
   const isRegistering = mode === "register";
   const isReset = mode === "reset";
@@ -131,6 +133,20 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
     });
   }
 
+  async function startGoogleLogin() {
+    Keyboard.dismiss();
+    await runRequest("google", async () => {
+      const { data, error } = await authClient.device.code({ client_id: MOBILE_CLIENT_ID });
+      if (error || !data?.device_code || !data?.verification_uri || !data?.user_code) {
+        showError(error?.status === 404
+          ? "Google sign-in is unavailable on this server. You can still use email."
+          : "Could not start Google sign-in. Try again.");
+        return;
+      }
+      setDeviceGrant(data);
+    });
+  }
+
   async function handleResend() {
     const address = email.trim();
     if (!address) {
@@ -193,17 +209,16 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
     autoComplete: isRegistering ? "new-password" : "current-password",
   };
 
+  if (deviceGrant) {
+    return (
+      <AuthCard>
+        <GoogleDeviceLogin grant={deviceGrant} onCancel={() => setDeviceGrant(null)} onSignedIn={onSignedIn} />
+      </AuthCard>
+    );
+  }
+
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.card}>
-          <Text style={styles.brand}>EchoSystem</Text>
+    <AuthCard>
           <View style={styles.intro}>
             <Text accessibilityRole="header" style={styles.title}>
               {isReset ? "Forgot your password?" : isRegistering ? "Join the frequency" : "Welcome back"}
@@ -307,6 +322,11 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
           )}
 
           <View>
+            {!isReset && (
+              <EchoButton emphasis="outline" onPress={startGoogleLogin} isDisabled={isBusy}>
+                {busyAction === "google" ? "Connecting..." : "Continue with Google"}
+              </EchoButton>
+            )}
             <View style={styles.footer}>
               <Text style={styles.muted}>
                 {isReset ? "Remember your password?" : isRegistering ? "Already have an account?" : "New to EchoSystem?"}
@@ -326,6 +346,17 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
               </View>
             )}
           </View>
+    </AuthCard>
+  );
+}
+
+function AuthCard({ children }) {
+  return (
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.card}>
+          <Text style={styles.brand}>EchoSystem</Text>
+          {children}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

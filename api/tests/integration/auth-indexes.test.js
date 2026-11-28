@@ -143,7 +143,7 @@ describe("Authentication indexes", () => {
     it("preserves equivalent adapter-created indexes under different names", async () => {
       const prefix = "auth_indexes_" + randomUUID().replaceAll("-", "") + "_";
       const db = mongoose.connection.db;
-      const collections = ["user", "session", "account", "verification"];
+      const collections = ["user", "session", "account", "verification", "deviceCode"];
       const mappedDb = { collection: (name) => db.collection(prefix + name) };
       try {
         const users = mappedDb.collection("user");

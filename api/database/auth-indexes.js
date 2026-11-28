@@ -36,6 +36,11 @@ const authIndexes = {
       name: "verification_by_identifier",
     },
   ],
+  deviceCode: [
+    { key: { deviceCode: 1 }, name: "unique_device_code", unique: true },
+    { key: { userCode: 1 }, name: "unique_device_user_code", unique: true },
+    { key: { expiresAt: 1 }, name: "expire_device_codes", expireAfterSeconds: 0 },
+  ],
 };
 
 export async function setupAuthIndexes(db) {
@@ -56,7 +61,7 @@ export async function setupAuthIndexes(db) {
           !candidate.sparse &&
           !candidate.partialFilterExpression &&
           !candidate.collation &&
-          candidate.expireAfterSeconds === undefined
+          candidate.expireAfterSeconds === index.expireAfterSeconds
         );
         if (!equivalent) throw error;
       }

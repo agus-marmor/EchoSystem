@@ -36,6 +36,7 @@ Compose supplies `PORT`, `WEB_ORIGIN`, and `MONGODB_URI`.
 
 Leave both Google variables blank unless Google login is configured.
 Google login is enabled only when both values are present.
+When enabled, the mobile app can pair with the website using a ten-minute device code. The web app's `NEXT_PUBLIC_API_URL` and the mobile app's `EXPO_PUBLIC_API_URL` must point to the same API. Set `WEB_ORIGIN` to the website where Google sign-in is configured. Run `npm run db:setup` after updating the API to create the device-code indexes.
 
 Never commit `.env`, real credentials, session cookies, or authentication
 tokens. Commit only placeholder configuration in `.env.example`.

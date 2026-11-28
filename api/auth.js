@@ -6,6 +6,7 @@ import { MongoClient, ObjectId } from "mongodb";
 import { sendEmail } from "./email.js";
 import { ensureProfile } from "./services/ensure-profile.js";
 import { createAuthSessionDatabase } from "./services/auth-session-database.js";
+import { mobileDeviceAuth } from "./services/mobile-device-auth.js";
 
 if (!process.env.MONGODB_URI) {
   throw new Error("MONGODB_URI is required");
@@ -20,16 +21,16 @@ if (!process.env.BETTER_AUTH_URL) {
 }
 
 export const authMongoClient = new MongoClient(process.env.MONGODB_URI);
+const webOrigin = process.env.WEB_ORIGIN || "http://localhost:3000";
+const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
 export const auth = betterAuth({
   // Guard session and linked account inserts against concurrent account cleanup.
   database: mongodbAdapter(createAuthSessionDatabase(authMongoClient)),
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
-  plugins: [expo()],
-  trustedOrigins: [
-    process.env.WEB_ORIGIN || "http://localhost:3000", "echosystem://",
-  ],
+  plugins: [expo(), ...(googleEnabled ? mobileDeviceAuth(webOrigin) : [])],
+  trustedOrigins: [webOrigin, "echosystem://"],
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
@@ -63,8 +64,7 @@ export const auth = betterAuth({
     }
   },
   socialProviders: {
-    ...(process.env.GOOGLE_CLIENT_ID &&
-      process.env.GOOGLE_CLIENT_SECRET
+    ...(googleEnabled
       ? {
         google: {
           clientId: process.env.GOOGLE_CLIENT_ID,

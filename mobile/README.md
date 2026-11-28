@@ -55,6 +55,7 @@ The phone must be able to open the API's `/health` endpoint. The Metro tunnel de
 - After verifying a new account and signing in, **My Profile** shows the username assigned by the API.
 - Open **Profile Settings** from **My Profile** or the account menu to edit the profile. Use **Reload profile** to fetch changes saved through the website.
 - Open **Create an account** to register in Expo Go. You can verify the email in Mailpit when testing locally, then sign in with email and password.
+- **Continue with Google** works in Expo Go when Google is enabled on the API and the web origin points to the same API. Open the website from the app, sign in with Google, enter the phone's eight-character code, approve it, return to Expo Go and tap **Finish sign-in**. The code expires after ten minutes. Set `WEB_ORIGIN` to the reachable website and `EXPO_PUBLIC_API_URL` to the reachable API. For a local API, the locally running web app must also target that same API.
 - Tap **Forgot password?** to request an email. Open the link in your Windows browser to set a new password using the web reset form. Start the `web` service for local reset links.
 
 ## Editing
