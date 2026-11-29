@@ -23,6 +23,8 @@ tags:
     description:
       Better Auth operations used by EchoSystem clients and browser flows. See the Better Auth
       documentation for SDK behavior and additional endpoints.
+  - name: Friendships
+    description: Send and manage friendships and friend requests.
 
 paths:
   /api/music/discover:
@@ -1532,6 +1534,232 @@ paths:
           required: false
           schema:
             type: string
+  
+  /api/friendships:
+    post:
+      operationId: sendFriendRequest
+      summary: Send a friend request
+      description: >
+        Creates a pending request to an existing profile.
+        The requester is derived from the authenticated session.
+        Existing pending or accepted relationships in either direction return 409.
+        Rejected relationships are automatically replaced with
+        a new pending request in either direction.
+      tags: [Friendships]
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recipientId]
+              properties:
+                recipientId:
+                  $ref: "#/components/schemas/ObjectId"
+            example:
+              recipientId: "507f1f77bcf86cd799439011"
+      responses:
+        "201":
+          description: Friend request created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendshipResult"
+        "400":
+          description: Invalid recipient ID, request body, or self-request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "404":
+          description: The caller or recipient profile does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: A pending or accepted relationship already exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Unexpected server error.
+
+    get:
+      operationId: listFriendships
+      summary: List friends and friend requests
+      description: >
+        Returns only relationships involving the authenticated profile.
+        Pending requests require an incoming or outgoing direction.
+        Accepted and rejected relationships include both directions.
+        Results are sorted by updatedAt descending, then _id descending.
+      tags: [Friendships]
+      security:
+        - SessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          description: Relationship status to retrieve.
+          schema:
+            type: string
+            enum: [pending, accepted, rejected]
+            default: accepted
+        - name: direction
+          in: query
+          description: >
+            Required for pending requests.
+            Must be omitted for accepted or rejected relationships.
+          schema:
+            type: string
+            enum: [incoming, outgoing]
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of friendships or friend requests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendshipPage"
+        "400":
+          description: Invalid filters or pagination parameters.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "404":
+          description: The caller has no profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Unexpected server error.
+
+  /api/friendships/{friendshipId}:
+    parameters:
+      - name: friendshipId
+        in: path
+        required: true
+        description: Internal friendship ID.
+        schema:
+          $ref: "#/components/schemas/ObjectId"
+
+    patch:
+      operationId: respondToFriendRequest
+      summary: Accept or reject a pending request
+      description: >
+        Only the recipient may accept or reject a pending request.
+        Accepted and rejected relationships cannot be updated.
+        Concurrent responses are resolved through atomic conditional updates.
+      tags: [Friendships]
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [accepted, rejected]
+            example:
+              status: accepted
+      responses:
+        "200":
+          description: Friend request updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendshipResult"
+        "400":
+          description: Invalid friendship ID or request body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "403":
+          description: Only the recipient may respond to the request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: >
+            The caller has no profile, or the relationship does not
+            exist or does not involve the caller.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: The request is no longer pending.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Unexpected server error.
+
+    delete:
+      operationId: deleteFriendship
+      summary: Cancel a request or remove a friendship
+      description: >
+        Only the requester may cancel a pending request.
+        Either participant may remove an accepted friendship.
+        Rejected relationships cannot be deleted through this endpoint.
+        Send a new POST request to retry a rejected relationship.
+      tags: [Friendships]
+      security:
+        - SessionCookie: []
+      responses:
+        "204":
+          description: Relationship deleted.
+        "400":
+          description: Invalid friendship ID.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "403":
+          description: Only the requester may cancel a pending request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: >
+            The caller has no profile, or the relationship does not
+            exist or does not involve the caller.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: The relationship is rejected or changed during deletion. Refresh and retry if applicable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Unexpected server error.
+       
 
 components:
   schemas:
@@ -1853,6 +2081,79 @@ components:
         pageSize: { type: integer, minimum: 1, maximum: 25 }
         total: { type: integer, minimum: 0 }
         hasMore: { type: boolean }
+    Friendship:
+      type: object
+      required:
+        - _id
+        - requesterId
+        - recipientId
+        - status
+        - createdAt
+        - updatedAt
+        - requester
+        - recipient
+      properties:
+        _id:
+          $ref: "#/components/schemas/ObjectId"
+        requesterId:
+          $ref: "#/components/schemas/ObjectId"
+        recipientId:
+          $ref: "#/components/schemas/ObjectId"
+        status:
+          type: string
+          enum: [pending, accepted, rejected]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        requester:
+          description: Public requester profile.
+          oneOf:
+            - $ref: "#/components/schemas/PublicAuthor"
+            - type: "null"
+        recipient:
+          description: Public recipient profile.
+          oneOf:
+            - $ref: "#/components/schemas/PublicAuthor"
+            - type: "null"
+
+    FriendshipResult:
+      type: object
+      required: [friendship]
+      properties:
+        friendship:
+          $ref: "#/components/schemas/Friendship"
+
+    FriendshipPage:
+      type: object
+      required:
+        - friendships
+        - page
+        - pageSize
+        - total
+        - hasMore
+      properties:
+        friendships:
+          type: array
+          items:
+            $ref: "#/components/schemas/Friendship"
+        page:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 25
+        total:
+          type: integer
+          minimum: 0
+        hasMore:
+          type: boolean
+
+
   parameters:
     DiscoveryGenre:
       name: genre

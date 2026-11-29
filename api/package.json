@@ -11,6 +11,7 @@
     "test:music": "vitest run tests/unit/music.test.js",
     "test:music:route": "vitest run tests/integration/music.route.test.js",
     "test:reviews:route": "vitest run tests/integration/reviews.route.test.js",
+    "test:friendships:route": "vitest run tests/integration/friendships.route.test.js",
     "db:setup": "node scripts/db-setup.js",
     "db:backfill-genres": "node scripts/backfill-song-genres.js",
     "lint:openapi": "redocly lint openapi.yaml"
