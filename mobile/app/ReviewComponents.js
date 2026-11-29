@@ -15,10 +15,14 @@ import { Ionicons } from "@expo/vector-icons";
 import {
   createReview,
   createReviewComment,
+  deleteReview,
+  deleteReviewComment,
   getReviewComments,
   getReviewLikes,
   searchSongs,
   setReviewLike,
+  updateReview,
+  updateReviewComment,
 } from "./api-client";
 
 export function SongArtwork({ url, title }) {
@@ -213,7 +217,89 @@ export function ReviewComposer({ initialSong = null, onCreated, onClose, onEndSe
   );
 }
 
-function ReviewComments({ reviewId, onEndSession }) {
+function AuthorActions({ text, rating, onSave, onDelete, onEndSession, disabled = false }) {
+  const isReview = rating !== undefined;
+  const label = isReview ? "review" : "comment";
+  const [mode, setMode] = useState(null);
+  const [draft, setDraft] = useState("");
+  const [stars, setStars] = useState(rating);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const request = useRef(null);
+  useEffect(() => () => request.current?.abort(), []);
+
+  function begin(nextMode) {
+    setError("");
+    setDraft(text);
+    setStars(rating);
+    setMode(nextMode);
+  }
+
+  async function submit() {
+    if (disabled || request.current || !mode || (mode === "edit" && !draft.trim())) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setSaving(true);
+    setError("");
+    try {
+      if (mode === "delete") {
+        await onDelete(controller.signal);
+      } else {
+        const changes = { text: draft.trim() };
+        if (isReview && stars !== rating) changes.rating = stars;
+        await onSave(changes, controller.signal);
+      }
+      if (!controller.signal.aborted) setMode(null);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      if (err.status === 401) void onEndSession(true);
+      else setError(err.status ? err.message : `Could not ${mode === "delete" ? "delete" : "save"} your ${label}. Try again.`);
+    } finally {
+      if (!controller.signal.aborted) setSaving(false);
+      request.current = null;
+    }
+  }
+
+  if (!mode) {
+    return (
+      <View style={styles.row}>
+        <EchoButton size="sm" emphasis="outline" isDisabled={disabled} onPress={() => begin("edit")}>Edit {label}</EchoButton>
+        <EchoButton size="sm" emphasis="outline" isDisabled={disabled} onPress={() => begin("delete")}>Delete {label}</EchoButton>
+      </View>
+    );
+  }
+
+  const busy = disabled || saving;
+  return (
+    <View style={styles.form}>
+      {mode === "edit" ? (
+        <>
+          {isReview && <RatingInput value={stars} onChange={setStars} disabled={busy} />}
+          <TextInput
+            accessibilityLabel={`Edit ${label} text`}
+            multiline
+            maxLength={isReview ? 5000 : 2000}
+            editable={!busy}
+            value={draft}
+            onChangeText={setDraft}
+            style={[styles.input, styles.commentInput]}
+          />
+        </>
+      ) : (
+        <Text style={styles.reviewText}>{isReview ? "Delete this review and its comments?" : "Delete this comment?"}</Text>
+      )}
+      <View style={styles.row}>
+        <EchoButton size="sm" isDisabled={busy || (mode === "edit" && !draft.trim())} onPress={submit}>
+          {mode === "edit" ? (saving ? "Saving…" : "Save changes") : (saving ? "Deleting…" : "Confirm delete")}
+        </EchoButton>
+        <EchoButton size="sm" emphasis="outline" isDisabled={saving} onPress={() => setMode(null)}>Cancel</EchoButton>
+      </View>
+      {!!error && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+    </View>
+  );
+}
+
+function ReviewComments({ reviewId, profileId, onEndSession }) {
   const [comments, setComments] = useState([]);
   const [requestPage, setRequestPage] = useState({ number: 1 });
   const [hasMore, setHasMore] = useState(false);
@@ -304,6 +390,24 @@ function ReviewComments({ reviewId, onEndSession }) {
         <View key={comment._id} style={styles.comment}>
           <Text style={styles.name}>{comment.author?.displayName || "Deleted listener"}</Text>
           <Text style={styles.reviewText}>{comment.text}</Text>
+          {!!profileId && comment.profileId === profileId && (
+            <AuthorActions
+              text={comment.text}
+              disabled={loading}
+              onEndSession={onEndSession}
+              onSave={async (changes, signal) => {
+                const { comment: updated } = await updateReviewComment(reviewId, comment._id, changes.text, signal);
+                if (!signal.aborted) setComments((items) => items.map((old) => old._id === updated._id ? updated : old));
+              }}
+              onDelete={async (signal) => {
+                await deleteReviewComment(reviewId, comment._id, signal);
+                if (signal.aborted) return;
+                setComments((items) => items.filter((old) => old._id !== comment._id));
+                // Offset pages shift after a deletion. Restart before fetching more.
+                if (hasMore) loadPage(1);
+              }}
+            />
+          )}
         </View>
       ))}
       {loading && <ActivityIndicator accessibilityLabel="Loading comments" color={colors.lavender} />}
@@ -358,7 +462,7 @@ function ReviewComments({ reviewId, onEndSession }) {
   );
 }
 
-export function ReviewCard({ review, onEndSession }) {
+export function ReviewCard({ review, profileId, onUpdated, onDeleted, onEndSession }) {
   const [likes, setLikes] = useState(null);
   const [likeError, setLikeError] = useState("");
   const [reload, setReload] = useState(0);
@@ -467,7 +571,22 @@ export function ReviewCard({ review, onEndSession }) {
           )}
         </View>
       )}
-      {showComments && <ReviewComments reviewId={reviewId} onEndSession={onEndSession} />}
+      {!!profileId && review.profileId === profileId && (
+        <AuthorActions
+          text={review.text}
+          rating={review.rating}
+          onEndSession={onEndSession}
+          onSave={async (changes, signal) => {
+            const { review: updated } = await updateReview(reviewId, changes, signal);
+            if (!signal.aborted) onUpdated(updated);
+          }}
+          onDelete={async (signal) => {
+            await deleteReview(reviewId, signal);
+            if (!signal.aborted) onDeleted();
+          }}
+        />
+      )}
+      {showComments && <ReviewComments reviewId={reviewId} profileId={profileId} onEndSession={onEndSession} />}
     </View>
   );
 }

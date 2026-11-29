@@ -1,41 +1,32 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { getSurpriseTrack } from "./api-client";
-import { EchoButton, EchoChip, SignalBackdrop, SignalWave } from "./EchoUI";
+import { EchoButton, SignalWave } from "./EchoUI";
+import GenreChips from "./GenreChips";
+import { DEFAULT_GENRE, GENRES } from "./genres";
 import { ReviewComposer, SongArtwork } from "./ReviewComponents";
 import { colors } from "./theme";
 
-const genres = [
-  ["indie", "Indie"],
-  ["rock", "Rock"],
-  ["pop", "Pop"],
-  ["electronic", "Electronic"],
-  ["hip hop", "Hip-hop"],
-  ["rnb", "R&B"],
-  ["jazz", "Jazz"],
-  ["metal", "Metal"],
-  ["latin", "Latin"],
-  ["classical", "Classical"],
-  ["folk", "Folk"],
-];
-
 export default function ShuffleScreen({ onEndSession }) {
-  const [genre, setGenre] = useState("indie");
+  const [genre, setGenre] = useState(DEFAULT_GENRE);
+  const [choosingGenre, setChoosingGenre] = useState(false);
   const [track, setTrack] = useState(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [writingReview, setWritingReview] = useState(false);
   const request = useRef(null);
+  const genreLabel = GENRES.find(({ value }) => value === genre).label;
 
   useEffect(() => () => request.current?.abort(), []);
 
   async function shuffle() {
-    if (request.current) return;
+    if (request.current || writingReview) return;
 
     const controller = new AbortController();
     request.current = controller;
+    setChoosingGenre(false);
     setLoading(true);
     setTrack(null);
     setMessage("");
@@ -67,24 +58,51 @@ export default function ShuffleScreen({ onEndSession }) {
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
-      <View style={styles.hero}>
-        <SignalBackdrop />
-        <View style={styles.icon}>
-          <Ionicons name="shuffle" size={30} color={colors.lime} />
-        </View>
-        <Text accessibilityRole="header" style={styles.title}>Echo Shuffle</Text>
+      <View style={styles.intro}>
+        <Text style={styles.eyebrow}>THE DISCOVERY GAME</Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          Find a hidden <Text style={styles.accent}>frequency.</Text>
+        </Text>
         <Text style={styles.detail}>Pick a genre and find a song nobody has reviewed on EchoSystem yet.</Text>
-        <View style={styles.genres}>
-          {genres.map(([id, label]) => (
-            <EchoChip
-              key={id}
-              label={label}
-              disabled={loading || writingReview}
-              selected={id === genre}
-              onPress={() => setGenre(id)}
-            />
-          ))}
+      </View>
+      <View style={styles.radio}>
+        <View style={styles.radioHeading}>
+          <Text style={styles.eyebrow}>ECHOSYSTEM STEREO</Text>
+          <Text style={styles.eyebrow}>● ON AIR</Text>
         </View>
+        <View style={styles.stereo}>
+          <View style={styles.speaker} />
+          <View style={styles.display} accessibilityLiveRegion="polite">
+            <Ionicons name="musical-notes" size={25} color={colors.lime} accessible={false} />
+            <Text style={styles.displayLabel}>{loading ? "Searching…" : track ? "Track found" : "Ready to shuffle"}</Text>
+            <Text style={styles.nowPlaying}>{track?.title || "A surprise is waiting"}</Text>
+            {track && <Text style={styles.detail}>{track.artist}</Text>}
+          </View>
+          <View style={styles.speaker} />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Choose genre, ${genreLabel}`}
+          accessibilityState={{ expanded: choosingGenre, disabled: loading || writingReview }}
+          disabled={loading || writingReview}
+          onPress={() => setChoosingGenre((open) => !open)}
+          style={styles.genreButton}
+        >
+          <Text style={styles.detail}>Choose your genre</Text>
+          <Text style={styles.genreLabel}>{genreLabel}</Text>
+          <Ionicons name={choosingGenre ? "chevron-up" : "chevron-down"} size={16} color={colors.lavender} />
+        </Pressable>
+        {choosingGenre && (
+          <GenreChips selected={genre} onChoose={(value) => {
+            if (value !== genre) {
+              setTrack(null);
+              setError("");
+              setMessage("");
+            }
+            setGenre(value);
+            setChoosingGenre(false);
+          }} />
+        )}
         <EchoButton emphasis="lime" onPress={() => void shuffle()} isDisabled={loading || writingReview}>
           {loading ? "Shuffling..." : "Surprise me"}
         </EchoButton>
@@ -139,25 +157,10 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
     gap: 12,
   },
-  hero: {
-    overflow: "hidden",
-    padding: 19,
-    gap: 13,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.strongBorder,
-    backgroundColor: colors.surface,
-  },
-  icon: {
-    width: 55,
-    height: 55,
-    backgroundColor: colors.selected,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  intro: { gap: 8, paddingVertical: 8 },
+  eyebrow: { color: colors.lime, fontSize: 11, letterSpacing: 1.2, fontWeight: "700" },
   title: {
-    color: colors.lavender,
+    color: colors.text,
     fontSize: 36,
     fontWeight: "800",
     letterSpacing: -1.2,
@@ -167,11 +170,29 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-  genres: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
+  accent: { color: colors.lavender },
+  radio: {
+    padding: 16, gap: 14, borderRadius: 26, borderWidth: 3,
+    borderColor: colors.strongBorder, backgroundColor: colors.selected,
   },
+  radioHeading: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 6 },
+  stereo: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  speaker: {
+    width: "12%", maxWidth: 64, aspectRatio: 1, borderRadius: 80, borderWidth: 5,
+    borderColor: colors.strongBorder, backgroundColor: colors.background,
+  },
+  display: {
+    flex: 1, minWidth: 0, minHeight: 110, alignItems: "center", justifyContent: "center",
+    gap: 4, padding: 8, borderWidth: 1, borderColor: colors.strongBorder,
+    backgroundColor: colors.background, borderRadius: 12,
+  },
+  displayLabel: { color: colors.lavender, textAlign: "center", fontSize: 12, fontWeight: "700" },
+  nowPlaying: { color: colors.text, textAlign: "center", fontSize: 16, fontWeight: "700" },
+  genreButton: {
+    minHeight: 48, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 7, padding: 10,
+    borderRadius: 12, borderWidth: 1, borderColor: colors.strongBorder, backgroundColor: colors.field,
+  },
+  genreLabel: { flexGrow: 1, color: colors.text, textAlign: "right", fontWeight: "600" },
   result: {
     padding: 15,
     gap: 12,

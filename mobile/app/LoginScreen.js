@@ -306,6 +306,13 @@ export default function LoginScreen({ onSignedIn, initialNotice }) {
             </Text>
           )}
 
+          {mode === "login" && (
+            <View style={styles.divider}>
+              <View style={styles.rule} />
+              <Text style={styles.dividerText}>or</Text>
+              <View style={styles.rule} />
+            </View>
+          )}
           <View>
             <View style={styles.footer}>
               <Text style={styles.muted}>
@@ -417,6 +424,9 @@ const styles = StyleSheet.create({
   button: { width: "100%", minHeight: 48, borderRadius: 12 },
   feedback: { color: colors.lime, fontSize: 14, lineHeight: 20 },
   errorText: { color: colors.error },
+  divider: { flexDirection: "row", alignItems: "center", gap: 12 },
+  rule: { flex: 1, height: 1, backgroundColor: colors.strongBorder },
+  dividerText: { color: colors.muted, fontSize: 13 },
   footer: {
     flexDirection: "row",
     justifyContent: "center",

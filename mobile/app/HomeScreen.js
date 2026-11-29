@@ -13,6 +13,8 @@ import { EchoButton, EchoChip } from "./EchoUI";
 import { colors } from "./theme";
 import { getCommunityFeed, getProfileReviews } from "./api-client";
 import { ReviewCard, ReviewComposer } from "./ReviewComponents";
+import CircleNotice from "./CircleNotice";
+import GenreChips from "./GenreChips";
 
 const sortOptions = [
   { id: "newest", label: "Newest first" },
@@ -24,7 +26,6 @@ export default function HomeScreen({
   profileId,
   onEndSession,
   onDiscover,
-  onFriends,
   startWithMyReviews = false,
   startReview = false,
 }) {
@@ -119,7 +120,18 @@ export default function HomeScreen({
       data={visibleReviews}
       keyExtractor={(review) => review._id}
       renderItem={({ item }) => (
-        <ReviewCard review={item} onEndSession={onEndSession} />
+        <ReviewCard
+          review={item}
+          profileId={profileId}
+          onEndSession={onEndSession}
+          onUpdated={(updated) => setReviews((items) => items.map((old) =>
+            old._id === updated._id ? { ...old, ...updated } : old
+          ))}
+          onDeleted={() => {
+            setReviews((items) => items.filter((review) => review._id !== item._id));
+            if (hasMore) changePage(1);
+          }}
+        />
       )}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
@@ -221,7 +233,7 @@ export default function HomeScreen({
               <Text style={[styles.muted, styles.centered]}>
                 Find a song you love and share what makes it special.
               </Text>
-              <EchoButton size="sm" emphasis="outline" onPress={onDiscover}>Explore music</EchoButton>
+              <EchoButton size="sm" emphasis="outline" onPress={() => onDiscover()}>Explore music</EchoButton>
             </>
           )}
         </View>
@@ -246,11 +258,12 @@ export default function HomeScreen({
               Load more reviews
             </EchoButton>
           )}
-          <Pressable accessibilityRole="button" onPress={onFriends} style={styles.circle}>
-            <Ionicons name="people-outline" size={20} color={colors.lavender} />
-            <Text style={styles.circleLabel}>Your circle</Text>
-            <Ionicons name="chevron-forward" size={17} color={colors.muted} />
-          </Pressable>
+          <View style={styles.explore}>
+            <Text accessibilityRole="header" style={styles.heading}>Explore by genre</Text>
+            <Text style={styles.muted}>Choose a genre to see tracks and community ratings in Discover.</Text>
+            <GenreChips onChoose={onDiscover} />
+          </View>
+          <CircleNotice>Your community will show up here once it’s connected.</CircleNotice>
         </View>
       }
     />
@@ -390,21 +403,13 @@ const styles = StyleSheet.create({
   error: {
     color: colors.error,
   },
-  circle: {
+  explore: {
     alignSelf: "stretch",
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
-    paddingHorizontal: 13,
-    borderRadius: 12,
+    gap: 10,
+    padding: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-  },
-  circleLabel: {
-    flex: 1,
-    color: colors.text,
-    fontWeight: "700",
   },
 });
