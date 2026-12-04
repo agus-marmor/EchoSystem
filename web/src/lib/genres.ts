@@ -1,5 +1,4 @@
-// Keep the supported values in sync with api/routes/music-discovery.js.
-// Genre selection uses the team's existing Deezer keyword search, not a genre ID lookup.
+// keep the supported values in sync with the musicbrainz genre tags
 export const GENRES = [
   { value: "indie", label: "Indie" },
   { value: "rock", label: "Rock" },

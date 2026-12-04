@@ -1,14 +1,14 @@
 "use client";
 
 import LoginRequired from "@/components/auth/LoginRequired";
-import { GENRES } from "@/lib/genres";
+import { GENRES, DEFAULT_GENRE, type Genre } from "@/lib/genres";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import SongCard from "@/components/songs/SongCard";
 import CommunityScore from "@/components/discover/CommunityScore";
-import { getCommunityRatings, type CommunityRating } from "@/lib/discovery-api";
+import { getCommunityRatings, getGenreTracks, type CommunityRating } from "@/lib/discovery-api";
 import ReviewComposer from "@/components/reviews/ReviewComposer";
 import type { Song, MusicSearchResponse } from "@/types/song";
 
@@ -21,7 +21,9 @@ export default function DiscoverPage() {
   const userId = session?.user.id;
 
   const [query, setQuery] = useState("");
-  const [activeQuery, setActiveQuery] = useState("indie");
+  const [activeQuery, setActiveQuery] = useState<string>(DEFAULT_GENRE);
+  const [activeGenre, setActiveGenre] = useState<Genre | null>(DEFAULT_GENRE);
+  const searchController = useRef<AbortController | null>(null);
   const [songs, setSongs] = useState<Song[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -66,11 +68,17 @@ export default function DiscoverPage() {
   const searchSongs = useCallback(async (
     term: string,
     pageNumber = 1,
-    signal?: AbortSignal
+    genre: Genre | null = null
   ) => {
+    searchController.current?.abort();
+    const controller = new AbortController();
+    searchController.current = controller;
+    const signal = controller.signal;
     if (pageNumber === 1) {
       setLoading(true);
       setSongs([]);
+      setHasMore(false);
+      setLoadingMore(false);
     } else {
       setLoadingMore(true);
     }
@@ -78,20 +86,17 @@ export default function DiscoverPage() {
     setError("");
 
     try {
-      const params = new URLSearchParams({
-        q: term,
-        page: String(pageNumber),
-        limit: "10",
-      });
-
-      const response = await fetch(
-        `${apiURL}/api/music/search?${params.toString()}`,
-        { credentials: "include", signal }
-      );
-
-      if (!response.ok) throw new Error("Music search is unavailable.");
-
-      const data: MusicSearchResponse = await response.json();
+      const data = genre
+        ? await getGenreTracks(genre, pageNumber, signal)
+        : await (async () => {
+            const params = new URLSearchParams({ q: term, page: String(pageNumber), limit: "10" });
+            const response = await fetch(`${apiURL}/api/music/search?${params}`, {
+              credentials: "include",
+              signal,
+            });
+            if (!response.ok) throw new Error("Music search is unavailable.");
+            return response.json() as Promise<MusicSearchResponse>;
+          })();
       if (signal?.aborted) return;
 
       setSongs((previous) =>
@@ -106,6 +111,7 @@ export default function DiscoverPage() {
       );
 
       setActiveQuery(term);
+      setActiveGenre(genre);
       setPage(pageNumber);
       setHasMore(data.hasMore);
     } catch (err) {
@@ -119,53 +125,19 @@ export default function DiscoverPage() {
     }
   }, []);
 
-  // load the initial results when the user signs in
-  useEffect(() => {
-    if (!userId) return;
+    // load verified indie tracks when the user signs in
+    useEffect(() => {
+      if (!userId) return;
 
-    const controller = new AbortController();
+      const timer = setTimeout(() => {
+        void searchSongs(DEFAULT_GENRE, 1, DEFAULT_GENRE);
+      }, 0);
 
-    async function loadInitialSongs() {
-      try {
-        const params = new URLSearchParams({
-          q: "indie",
-          page: "1",
-          limit: "10",
-        });
-        const response = await fetch(
-          `${apiURL}/api/music/search?${params.toString()}`,
-          {
-            credentials: "include",
-            signal: controller.signal,
-          }
-        );
-        if (!response.ok) {
-          throw new Error("Music search is unavailable.");
-        }
-        const data: MusicSearchResponse = await response.json();
-        if (controller.signal.aborted) return;
-        setSongs(data.tracks);
-        setActiveQuery("indie");
-        setPage(1);
-        setHasMore(data.hasMore);
-        setError("");
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Could not load music."
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadInitialSongs();
-    return () => controller.abort();
-  }, [userId]);
+      return () => {
+        clearTimeout(timer);
+        searchController.current?.abort();
+      };
+    }, [userId, searchSongs]);
 
   // use the saved profile information instead of auth defaults
   useEffect(() => {
@@ -202,9 +174,9 @@ export default function DiscoverPage() {
     if (term) void searchSongs(term);
   }
 
-  function chooseGenre(term: string) {
-    setQuery(term);
-    void searchSongs(term);
+  function chooseGenre(term: Genre) {
+    setQuery("");
+    void searchSongs(term, 1, term);
   }
 
   if (isPending) {
@@ -290,7 +262,7 @@ export default function DiscoverPage() {
                   onClick={() => chooseGenre(genre.query)}
                   disabled={loading}
                   className={`rounded-full border px-4 py-2 text-xs transition disabled:opacity-60 ${
-                    activeQuery === genre.query
+                    activeGenre === genre.query
                       ? "border-[#B69AFF] bg-[#372B50] text-[#D8FF73]"
                       : "border-[#514366] bg-[#272134] text-[#F0EBF8] hover:border-[#B69AFF]"
                   }`}
@@ -344,24 +316,24 @@ export default function DiscoverPage() {
                       <button type="button" onClick={() => setReviewSong(song)} className="rounded-lg border border-[#514366] bg-[#372B50] px-4 py-2 text-xs font-semibold text-[#D8FF73] hover:border-[#B69AFF]">★ Write a review</button>
                     </div>
                   ))}
-                  {hasMore && (
+                </>
+              ) : !error ? (
+                <div className="py-14 text-center">
+                  <div className="mb-4 text-4xl text-[#A99ACF]">♫</div>
+                  <p className="font-medium">No tracks found</p>
+                  <p className="mt-2 text-sm text-[#A39AAC]">Try another artist or genre or load more tracks.</p>
+                </div>
+              ) : null}
+                  {hasMore && !loading && (
                     <button
                       type="button"
                       disabled={loadingMore}
-                      onClick={() => void searchSongs(activeQuery, page + 1)}
+                      onClick={() => void searchSongs(activeQuery, page + 1, activeGenre)}
                       className="mt-4 w-full rounded-xl border border-[#514366] p-3 text-sm text-[#B69AFF] transition hover:bg-[#272134] disabled:opacity-50"
                     >
                       {loadingMore ? "Loading tracks..." : "Load more tracks"}
                     </button>
                   )}
-                </>
-              ) : !error ? (
-                <div className="py-14 text-center">
-                  <div className="mb-4 text-4xl text-[#8274B5]">♫</div>
-                  <p className="font-medium">No tracks found</p>
-                  <p className="mt-2 text-sm text-[#A39AAC]">Try another artist or genre.</p>
-                </div>
-              ) : null}
             </div>
           </section>
 
@@ -387,8 +359,8 @@ export default function DiscoverPage() {
               <p className="text-sm leading-6 text-[#A39AAC]">Follow friends, exchange music recommendations and discover what everyone is listening to.</p>
               <div className="mt-5 rounded-xl border border-dashed border-[#514366] bg-[#272134]/50 p-4 text-center">
                 <p className="text-2xl text-[#B69AFF]">♫</p>
-                <p className="mt-2 text-sm font-medium">Social features coming soon</p>
-                <p className="mt-1 text-xs text-[#A39AAC]">Friend activity and reviews will appear here when available.</p>
+                <p className="mt-2 text-sm font-medium">Find your friends</p>
+                <Link href="/friends" className="mt-2 inline-block text-xs font-semibold text-[#B69AFF] hover:underline">Open friends</Link>
               </div>
             </div>
             <div className="rounded-3xl border border-[#514366] bg-linear-to-br from-[#372B50] to-[#181420] p-6">

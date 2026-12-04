@@ -21,7 +21,7 @@ export default function StarRating({ value, onChange, disabled = false, label = 
         );
 
         return onChange ? (
-          <button key={star} type="button" disabled={disabled} onClick={() => onChange(star)} aria-label={`${star} ${star === 1 ? "star" : "stars"}`} aria-pressed={value === star} className={`rounded p-0.5 transition hover:scale-110 focus-visible:outline-2 focus-visible:outline-[#B69AFF] disabled:opacity-50 ${filled ? "text-[#D8FF73]" : "text-[#8274B5]"}`}>
+          <button key={star} type="button" disabled={disabled} onClick={() => onChange(star)} aria-label={`${star} ${star === 1 ? "star" : "stars"}`} aria-pressed={value === star} className={`rounded p-0.5 transition hover:scale-110 focus-visible:outline-2 focus-visible:outline-[#B69AFF] disabled:opacity-50 ${filled ? "text-[#D8FF73]" : "text-[#A99ACF]"}`}>
             {icon}
           </button>
         ) : (

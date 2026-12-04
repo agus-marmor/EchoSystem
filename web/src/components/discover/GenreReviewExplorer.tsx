@@ -4,14 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import ReviewComposer from "@/components/reviews/ReviewComposer";
-import { getCommunityRatings, type CommunityRating } from "@/lib/discovery-api";
+import { getCommunityRatings, getGenreTracks, type CommunityRating } from "@/lib/discovery-api";
 import { DEFAULT_GENRE, GENRES, type Genre } from "@/lib/genres";
-import type { MusicSearchResponse, Song } from "@/types/song";
+import type { Song } from "@/types/song";
 
-const apiURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-
-// Explore tracks by genre with real EchoSystem review aggregates.
-// These are search matches, not a claim that saved reviews contain genre labels.
+// show verified genre matches with their community ratings
 export default function GenreReviewExplorer() {
   const { data: session } = authClient.useSession();
   const [genre, setGenre] = useState<Genre>(DEFAULT_GENRE);
@@ -28,13 +25,7 @@ export default function GenreReviewExplorer() {
       setLoading(true);
       setError("");
       try {
-        const params = new URLSearchParams({ q: genre, page: "1", limit: "10" });
-        const response = await fetch(`${apiURL}/api/music/search?${params}`, {
-          credentials: "include",
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error("Could not find tracks for this genre.");
-        const results: MusicSearchResponse = await response.json();
+        const results = await getGenreTracks(genre, 1, controller.signal);
         const tracks = results.tracks.slice(0, 6);
         const scores = tracks.length
           ? await getCommunityRatings(tracks.map((song) => song.trackId), controller.signal)
@@ -59,7 +50,7 @@ export default function GenreReviewExplorer() {
     <section aria-label="Genre discovery and community scores" className="min-w-0 w-full max-w-full overflow-hidden rounded-3xl border border-[#372B50] bg-[#181420] p-4 sm:p-5">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D8FF73]">Explore by genre</p>
       <h2 className="mt-2 break-words text-lg font-bold leading-snug text-[#F0EBF8] sm:text-xl">Find your next <span className="text-[#B69AFF]">frequency.</span></h2>
-      <p className="mt-2 text-sm leading-6 text-[#A39AAC]">Search genre-inspired tracks and see their EchoSystem community ratings.</p>
+      <p className="mt-2 text-sm leading-6 text-[#A39AAC]">Explore verified genre matches and see their EchoSystem community ratings.</p>
       <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Choose genre">
         {GENRES.map((item) => (
           <button key={item.value} type="button" aria-pressed={genre === item.value} onClick={() => setGenre(item.value)}

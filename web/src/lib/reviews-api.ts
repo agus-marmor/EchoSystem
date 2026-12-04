@@ -36,6 +36,11 @@ export async function getCommunityFeed(page = 1, signal?: AbortSignal) {
   return request<ReviewListResponse>(`/api/feed?${params}`, { signal });
 }
 
+export async function getFriendsFeed(page = 1, signal?: AbortSignal) {
+  const params = new URLSearchParams({ scope: "friends", page: String(page), limit: "20" });
+  return request<ReviewListResponse>(`/api/feed?${params}`, { signal });
+}
+
 export async function getProfileReviews(profileId: string, page = 1, signal?: AbortSignal) {
   const params = new URLSearchParams({ profileId, page: String(page), limit: "10" });
   return request<ReviewListResponse>(`/api/reviews?${params}`, { signal });

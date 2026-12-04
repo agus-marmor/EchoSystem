@@ -1,6 +1,8 @@
 
 "use client";
 
+import { Suspense } from "react";
+
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -9,10 +11,16 @@ import { authClient } from "@/lib/auth-client";
 const links = [
   { href: "/", label: "Home" },
   { href: "/discover", label: "Discover" },
+  { href: "/friends", label: "Friends" },
   { href: "/profile", label: "Profile" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export default function Navbar() {
+  return <Suspense fallback={<div className="min-h-22 border-b border-[#372B50] bg-[#0D0B12]" />}><NavbarContent /></Suspense>;
+}
+
+function NavbarContent() {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session } = authClient.useSession();

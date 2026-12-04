@@ -110,9 +110,9 @@ export default function ReviewComposer({ initialSong = null, onCreated, onClose 
           <span className="block text-sm text-[#A39AAC]">Your rating</span>
           <StarRating value={rating} onChange={setRating} disabled={saving} label="Your rating" />
         </div>
-        <textarea aria-label="Your review" value={text} onChange={(event) => setText(event.target.value)} maxLength={5000} rows={4} placeholder="What did you think of this track?" className="w-full resize-y rounded-xl border border-[#514366] bg-[#272134] p-3 text-sm text-[#F0EBF8] outline-none placeholder:text-[#8274B5] focus:border-[#B69AFF]" />
+        <textarea aria-label="Your review" value={text} onChange={(event) => setText(event.target.value)} maxLength={5000} rows={4} placeholder="What did you think of this track?" className="w-full resize-y rounded-xl border border-[#514366] bg-[#272134] p-3 text-sm text-[#F0EBF8] outline-none placeholder:text-[#A99ACF] focus:border-[#B69AFF]" />
         <div className="flex items-center justify-between gap-3">
-          <span className="text-xs text-[#8274B5]">{text.length}/5000</span>
+          <span className="text-xs text-[#A99ACF]">{text.length}/5000</span>
           <button type="submit" disabled={!selectedSong || !text.trim() || saving} className="rounded-xl bg-[#B69AFF] px-5 py-2.5 text-sm font-semibold text-[#0D0B12] hover:bg-[#D8FF73] disabled:opacity-50">{saving ? "Publishing..." : "Publish review"}</button>
         </div>
         {error && <p role="alert" className="text-sm text-[#FF719E]">{error}</p>}

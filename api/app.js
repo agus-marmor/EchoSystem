@@ -11,6 +11,8 @@ import reviewsRouter from "./routes/reviews.js";
 import accountDeletionRouter from "./routes/account-deletion.js";
 import feedRouter from "./routes/feed.js";
 import friendshipRouter from "./routes/friendships.js";
+import publicProfilesRouter from "./routes/public-profiles.js";
+import trackRouter from "./routes/tracks.js";
 
 const app = express();
 
@@ -21,15 +23,17 @@ app.use(
   })
 );
 
-// Better Auth reads the request body itself, so mount it before express.json().
+// Better Auth reads the request body itself, so mount it before express.json()
 app.all("/api/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());
 app.use("/api/me", meRouter);
 app.use("/api/me/account-deletion", accountDeletionRouter);
 app.use("/api/profile", profileRouter);
+app.use("/api/public-profiles", publicProfilesRouter);
 app.use("/api/music", musicDiscoveryRouter);
 app.use("/api/music", musicRouter);
+app.use("/api/tracks", trackRouter);
 app.use("/api/reviews", reviewsRouter);
 app.use("/api/feed", feedRouter);
 app.use("/api/friendships", friendshipRouter);

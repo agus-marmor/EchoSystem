@@ -409,10 +409,20 @@ router.get("/", async (req, res, next) => {
       authors.map((author) => [author._id.toString(), author])
     );
 
+    // get song details so they show up in the review cards
+    const songs = await Song.find({
+      _id: { $in: reviews.map((review) => review.songId) },
+    })
+      .select("_id provider providerTrackId title artist.name release.title release.coverUrl externalUrl genres")
+      .lean();
+
+    const songsById = new Map(songs.map((song) => [song._id.toString(), song]));
+
     return res.status(200).json({
       reviews: reviews.map((review) => ({
         ...review,
         author: authorsById.get(review.profileId?.toString()) ?? null,
+        song: songsById.get(review.songId.toString()) ?? null,
       })),
       page,
       pageSize: limit,

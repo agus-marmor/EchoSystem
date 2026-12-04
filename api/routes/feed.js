@@ -2,17 +2,28 @@ import { Router } from "express";
 import Profile from "../models/profile.js";
 import Review from "../models/review.js";
 import Song from "../models/song.js";
+import Friendship from "../models/friendship.js";
+import { requireSession } from "../middleware/require-session.js";
 
 const router = Router();
 
-router.get("/", async (req, res, next) => {
+router.get("/", (req, res, next) => {
+  if (req.query.scope === "friends") return requireSession(req, res, next);
+  next();
+}, async (req, res, next) => {
   try {
-    const { page: pageValue = "1", limit: limitValue = "20" } = req.query;
+    const {
+      page: pageValue = "1",
+      limit: limitValue = "20",
+      scope = "community",
+    } = req.query;
+
     const isPositiveInteger = (value) =>
       typeof value === "string" && /^[1-9]\d*$/.test(value);
 
     if (
-      Object.keys(req.query).some((key) => !["page", "limit"].includes(key)) ||
+      Object.keys(req.query).some((key) => !["page", "limit", "scope"].includes(key)) ||
+      !["community", "friends"].includes(scope) ||
       !isPositiveInteger(pageValue) ||
       !isPositiveInteger(limitValue)
     ) {
@@ -26,14 +37,41 @@ router.get("/", async (req, res, next) => {
       return res.status(400).json({ error: "Page must be 1-1000 and limit must be 1-25" });
     }
 
+    // only include accepted friends before paginating the feed
+    let filter = {};
+
+    if (scope === "friends") {
+      const profile = await Profile.findOne({ userId: req.authSession.user.id })
+        .select("_id")
+        .lean();
+
+      if (!profile) {
+        return res.status(404).json({ error: "Profile not found" });
+      }
+
+      const friendships = await Friendship.find({
+        status: "accepted",
+        $or: [{ requesterId: profile._id }, { recipientId: profile._id }],
+      })
+        .select("requesterId recipientId")
+        .lean();
+
+      // get the other profile in each friendship
+      const ids = friendships.map((item) =>
+        item.requesterId.equals(profile._id) ? item.recipientId : item.requesterId
+      );
+
+      filter = { profileId: { $in: ids } };
+    }
+
     const [reviews, total] = await Promise.all([
-      Review.find({})
+      Review.find(filter)
         .select("_id profileId songId rating text createdAt updatedAt")
         .sort({ createdAt: -1, _id: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
-      Review.countDocuments({}),
+      Review.countDocuments(filter),
     ]);
 
     const authorIds = [...new Set(

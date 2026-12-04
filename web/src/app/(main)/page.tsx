@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import ReviewCard from "@/components/reviews/ReviewCard";
 import GenreReviewExplorer from "@/components/discover/GenreReviewExplorer";
 import ReviewComposer from "@/components/reviews/ReviewComposer";
-import { getCommunityFeed, getProfileReviews } from "@/lib/reviews-api";
+import FriendCircle from "@/components/social/FriendCircle";
+import { getCommunityFeed, getFriendsFeed, getProfileReviews } from "@/lib/reviews-api";
 import type { Review } from "@/types/review";
 
 const apiURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -32,18 +33,24 @@ export default function HomePage() {
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState("newest");
   const [showComposer, setShowComposer] = useState(false);
-  const [feedMode, setFeedMode] = useState<"community" | "mine">("community");
+  const [feedMode, setFeedMode] = useState<"community" | "mine" | "friends">("community");
 
-  // Community reviews are public; the profile is only needed for personal reviews.
+  const requestVersion = useRef(0);
+  const activeMode = userId ? feedMode : "community";
+
+  // keep the selected feed consistent across pagination and review updates
   useEffect(() => {
     if (isPending) return;
 
     const controller = new AbortController();
+    requestVersion.current++;
 
     async function loadHome() {
       setLoading(true);
       setError("");
       setReviews([]);
+      setLoadingMore(false);
+      setHasMore(false);
 
       try {
         let currentProfile: Profile | null = null;
@@ -68,9 +75,11 @@ export default function HomePage() {
         if (controller.signal.aborted) return;
         setProfile(currentProfile);
 
-        const result = feedMode === "mine" && userId && currentProfile
-          ? await getProfileReviews(currentProfile._id, 1, controller.signal)
-          : await getCommunityFeed(1, controller.signal);
+        const result = activeMode === "friends"
+          ? await getFriendsFeed(1, controller.signal)
+          : activeMode === "mine"
+            ? currentProfile ? await getProfileReviews(currentProfile._id, 1, controller.signal) : { reviews: [], hasMore: false }
+            : await getCommunityFeed(1, controller.signal);
 
         if (controller.signal.aborted) return;
         setReviews(result.reviews);
@@ -86,18 +95,22 @@ export default function HomePage() {
 
     void loadHome();
     return () => controller.abort();
-  }, [userId, isPending, feedMode]);
+  }, [userId, isPending, activeMode]);
 
   async function loadMore() {
-    if (loadingMore || (feedMode === "mine" && !profile)) return;
+    if (loadingMore || (activeMode === "mine" && !profile)) return;
+    const version = requestVersion.current;
 
     setLoadingMore(true);
     setError("");
 
     try {
-      const result = feedMode === "community"
-        ? await getCommunityFeed(page + 1)
-        : await getProfileReviews(profile!._id, page + 1);
+      const result = activeMode === "friends"
+        ? await getFriendsFeed(page + 1)
+        : activeMode === "community"
+          ? await getCommunityFeed(page + 1)
+          : await getProfileReviews(profile!._id, page + 1);
+      if (version !== requestVersion.current) return;
 
       setReviews((previous) => [
         ...previous,
@@ -106,9 +119,9 @@ export default function HomePage() {
       setPage(result.page);
       setHasMore(result.hasMore);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load more reviews.");
+      if (version === requestVersion.current) setError(err instanceof Error ? err.message : "Could not load more reviews.");
     } finally {
-      setLoadingMore(false);
+      if (version === requestVersion.current) setLoadingMore(false);
     }
   }
 
@@ -123,19 +136,22 @@ export default function HomePage() {
   async function handleReviewCreated() {
     setShowComposer(false);
     setError("");
+    const version = ++requestVersion.current;
+    setLoadingMore(false);
 
     try {
-      const result = feedMode === "community"
-        ? await getCommunityFeed()
-        : profile
-          ? await getProfileReviews(profile._id)
-          : { reviews: [], page: 1, hasMore: false };
+      const result = activeMode === "friends"
+        ? await getFriendsFeed()
+        : activeMode === "community"
+          ? await getCommunityFeed()
+          : profile ? await getProfileReviews(profile._id) : { reviews: [], page: 1, hasMore: false };
+      if (version !== requestVersion.current) return;
 
       setReviews(result.reviews);
       setPage(1);
       setHasMore(result.hasMore);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not refresh reviews.");
+      if (version === requestVersion.current) setError(err instanceof Error ? err.message : "Could not refresh reviews.");
     }
   }
 
@@ -176,16 +192,16 @@ export default function HomePage() {
           <div className="border-b border-[#372B50] px-5 py-4 sm:px-7">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-semibold">{feedMode === "community" ? "Community reviews" : "My reviews"}</h2>
+                <h2 className="font-semibold">{activeMode === "community" ? "Community reviews" : activeMode === "friends" ? "Friends reviews" : "My reviews"}</h2>
                 <p className="mt-1 text-xs text-[#A39AAC]">Search and sort the reviews loaded below</p>
               </div>
               <div className="flex gap-2" role="group" aria-label="Feed selection">
-                <button type="button" aria-pressed={feedMode === "community"} onClick={() => setFeedMode("community")} className={`rounded-full px-3 py-1.5 text-xs ${feedMode === "community" ? "bg-[#B69AFF] font-semibold text-[#0D0B12]" : "bg-[#372B50] text-[#A39AAC]"}`}>Community</button>
-                {session ? (
-                  <button type="button" aria-pressed={feedMode === "mine"} onClick={() => setFeedMode("mine")} className={`rounded-full px-3 py-1.5 text-xs ${feedMode === "mine" ? "bg-[#B69AFF] font-semibold text-[#0D0B12]" : "bg-[#372B50] text-[#A39AAC]"}`}>My reviews</button>
+                <button type="button" aria-pressed={activeMode === "community"} onClick={() => setFeedMode("community")} className={`rounded-full px-3 py-1.5 text-xs ${activeMode === "community" ? "bg-[#B69AFF] font-semibold text-[#0D0B12]" : "bg-[#372B50] text-[#A39AAC]"}`}>Community</button>
+                {(["mine", "friends"] as const).map((mode) => session ? (
+                  <button key={mode} type="button" aria-pressed={activeMode === mode} onClick={() => setFeedMode(mode)} className={`rounded-full px-3 py-1.5 text-xs ${activeMode === mode ? "bg-[#B69AFF] font-semibold text-[#0D0B12]" : "bg-[#372B50] text-[#A39AAC]"}`}>{mode === "mine" ? "Me" : "Friends"}</button>
                 ) : (
-                  <Link href="/login" className="rounded-full bg-[#372B50] px-3 py-1.5 text-xs text-[#A39AAC]">My reviews</Link>
-                )}
+                  <Link key={mode} href="/login" className="rounded-full bg-[#372B50] px-3 py-1.5 text-xs text-[#A39AAC]">{mode === "mine" ? "Me" : "Friends"}</Link>
+                ))}
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_155px]">
@@ -217,8 +233,8 @@ export default function HomePage() {
             </>
           ) : !error ? (
             <div className="px-6 py-16 text-center">
-              <div className="text-4xl text-[#8274B5]">♫</div>
-              <h3 className="mt-4 text-xl font-semibold">{feedMode === "community" ? "No community reviews yet" : "No reviews yet"}</h3>
+              <div className="text-4xl text-[#A99ACF]">♫</div>
+              <h3 className="mt-4 text-xl font-semibold">{activeMode === "community" ? "No community reviews yet" : activeMode === "friends" ? "No reviews from friends yet" : "No reviews yet"}</h3>
               <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#A39AAC]">Find a song you love and start sharing what makes it special.</p>
               <Link href="/discover" className="mt-6 inline-block rounded-xl border border-[#8274B5] px-5 py-3 text-sm font-semibold text-[#B69AFF] hover:bg-[#272134]">Explore music</Link>
             </div>
@@ -233,10 +249,7 @@ export default function HomePage() {
               <span className="text-xl text-[#B69AFF]">♡</span>
             </div>
             <p className="mt-3 text-sm leading-6 text-[#A39AAC]">Find friends and see what everyone is listening to.</p>
-            <div className="mt-5 rounded-2xl border border-dashed border-[#514366] bg-[#272134]/50 p-4 text-center">
-              <p className="text-sm font-semibold">Friends coming soon</p>
-              <p className="mt-2 text-xs text-[#A39AAC]">Your community will show up here once it&apos;s connected.</p>
-            </div>
+            <FriendCircle />
           </div>
 
           <div className="rounded-3xl border border-[#514366] bg-linear-to-br from-[#372B50] to-[#181420] p-6">
@@ -248,7 +261,7 @@ export default function HomePage() {
         </aside>
       </div>
 
-      <footer className="mx-auto flex max-w-7xl flex-wrap justify-between gap-3 px-5 pb-8 pt-4 text-xs text-[#8274B5] sm:px-8">
+      <footer className="mx-auto flex max-w-7xl flex-wrap justify-between gap-3 px-5 pb-8 pt-4 text-xs text-[#A99ACF] sm:px-8">
         <span>© 2026 EchoSystem</span>
         <span>Find your frequency.</span>
       </footer>

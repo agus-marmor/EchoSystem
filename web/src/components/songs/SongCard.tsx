@@ -1,4 +1,5 @@
 
+import Link from "next/link";
 import type { Song } from "@/types/song";
 
 type SongCardProps = {
@@ -20,7 +21,7 @@ export default function SongCard({
   return (
     <article className="group flex items-center gap-4 rounded-2xl border border-[#372B50] bg-[#211B2B] p-3 transition-colors hover:border-[#8274B5] hover:bg-[#292238] sm:p-4">
 
-      <span className="hidden w-5 text-center text-xs text-[#8274B5] sm:block">
+      <span className="hidden w-5 text-center text-xs text-[#A99ACF] sm:block">
 
         {String(index + 1).padStart(2, "0")}
       </span>
@@ -52,7 +53,7 @@ export default function SongCard({
 
         <h3 className="truncate font-semibold text-[#F0EBF8]">
 
-          {song.title}
+          <Link href={`/tracks/${song.trackId}`} className="hover:text-[#B69AFF] hover:underline">{song.title}</Link>
         </h3>
 
 
@@ -62,7 +63,7 @@ export default function SongCard({
         </p>
 
 
-        <p className="mt-1 truncate text-xs text-[#8274B5]">
+        <p className="mt-1 truncate text-xs text-[#A99ACF]">
 
           {song.album}
         </p>

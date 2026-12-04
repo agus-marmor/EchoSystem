@@ -270,4 +270,31 @@ router.post("/", async (req, res, next) => { // POST /api/profile (Create a new 
   }
 });
 
+// search by username or display name without exposing account info
+router.get("/search", async (req, res, next) => {
+  try {
+    const q = req.query.q;
+    if (typeof q !== "string" || q.trim().length < 2 || q.trim().length > 50) {
+      return res.status(400).json({ error: "Provide a search from 2 to 50 characters" });
+    }
+
+    // escape special characters before searching
+    const term = q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const profiles = await Profile.find({
+      $or: [
+        { username: { $regex: term, $options: "i" } },
+        { displayName: { $regex: term, $options: "i" } },
+      ],
+    })
+      .select("_id username displayName avatarUrl")
+      .sort({ username: 1, _id: 1 })
+      .limit(25)
+      .lean();
+
+    return res.json({ profiles });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export default router;

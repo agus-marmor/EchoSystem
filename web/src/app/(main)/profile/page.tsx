@@ -1,10 +1,11 @@
 
 "use client";
 
+import FriendCircle from "@/components/social/FriendCircle";
+
 import LoginRequired from "@/components/auth/LoginRequired";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import ProfileReviews from "@/components/reviews/ProfileReviews";
 import { authClient } from "@/lib/auth-client";
 
@@ -598,7 +599,7 @@ export default function ProfilePage() {
 
                   <div className="rounded-2xl bg-[#272134] p-4">
 
-                    <p className="text-xs uppercase tracking-widest text-[#8274B5]">
+                    <p className="text-xs uppercase tracking-widest text-[#A99ACF]">
 
                       Display name
                     </p>
@@ -613,7 +614,7 @@ export default function ProfilePage() {
 
                   <div className="rounded-2xl bg-[#272134] p-4">
 
-                    <p className="text-xs uppercase tracking-widest text-[#8274B5]">
+                    <p className="text-xs uppercase tracking-widest text-[#A99ACF]">
 
                       Username
                     </p>
@@ -628,7 +629,7 @@ export default function ProfilePage() {
 
                   <div className="rounded-2xl bg-[#272134] p-4">
 
-                    <p className="text-xs uppercase tracking-widest text-[#8274B5]">
+                    <p className="text-xs uppercase tracking-widest text-[#A99ACF]">
 
                       Favorite genres
                     </p>
@@ -645,7 +646,7 @@ export default function ProfilePage() {
 
                   <div className="rounded-2xl bg-[#272134] p-4">
 
-                    <p className="text-xs uppercase tracking-widest text-[#8274B5]">
+                    <p className="text-xs uppercase tracking-widest text-[#A99ACF]">
 
                       Account email
                     </p>
@@ -685,28 +686,7 @@ export default function ProfilePage() {
                 </p>
 
 
-                <div className="mt-6 rounded-2xl border border-dashed border-[#514366] bg-[#272134]/50 p-5 text-center">
-
-                  <p className="text-3xl text-[#B69AFF]">
-
-                    ♡
-                  </p>
-
-
-                  <p className="mt-3 text-sm font-medium">
-
-                    Your music circle
-                  </p>
-
-
-                  <p className="mt-2 text-xs leading-5 text-[#A39AAC]">
-
-                    Friends and recommendations will
-                    appear here when social features
-                    are ready.
-                  </p>
-
-                </div>
+                <FriendCircle />
 
               </section>
 

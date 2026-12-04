@@ -172,7 +172,7 @@ export default function ReviewCard({ review, currentProfileId, onUpdated, onDele
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <strong>{name}</strong>
-            {review.author && <span className="text-xs text-[#8274B5]">@{review.author.username}</span>}
+            {review.author && <Link href={`/listeners/${review.author._id}`} className="text-xs text-[#A99ACF] hover:underline">@{review.author.username}</Link>}
             <time dateTime={review.createdAt} className="text-xs text-[#A39AAC]">· {new Date(review.createdAt).toLocaleDateString()}</time>
           </div>
 
@@ -199,11 +199,11 @@ export default function ReviewCard({ review, currentProfileId, onUpdated, onDele
                       <div className="h-14 w-14 shrink-0 rounded-lg bg-cover bg-center" role="img" aria-label={`Artwork for ${review.song.title}`} style={{ backgroundImage: `url(${JSON.stringify(review.song.release.coverUrl)})` }} />
                     ) : <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-[#372B50] text-[#D8FF73]">♫</div>}
                     <div className="min-w-0">
-                      <p className="truncate font-semibold">{review.song.title}</p>
+                      <Link href={`/tracks/${review.song.providerTrackId}`} className="block truncate font-semibold hover:text-[#B69AFF] hover:underline">{review.song.title}</Link>
                       <p className="truncate text-xs text-[#A39AAC]">{review.song.artist?.name || "Unknown artist"}</p>
                     </div>
                   </div>
-                ) : <p className="mt-2 text-xs text-[#8274B5]">Song details unavailable in this view</p>}
+                ) : <p className="mt-2 text-xs text-[#A99ACF]">Song details unavailable in this view</p>}
               </div>
               <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7">{review.text}</p>
             </>
@@ -229,7 +229,7 @@ export default function ReviewCard({ review, currentProfileId, onUpdated, onDele
                 <div key={comment._id} className="rounded-lg bg-[#272134] p-3">
                   <div className="flex flex-wrap justify-between gap-2 text-xs">
                     <strong className="text-[#B69AFF]">{comment.author?.displayName || "Deleted listener"}</strong>
-                    <span className="text-[#8274B5]">{new Date(comment.createdAt).toLocaleDateString()}</span>
+                    <span className="text-[#A99ACF]">{new Date(comment.createdAt).toLocaleDateString()}</span>
                   </div>
                   {editingComment === comment._id ? (
                     <div className="mt-2 space-y-2">
