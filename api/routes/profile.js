@@ -280,16 +280,107 @@ router.get("/search", async (req, res, next) => {
 
     // escape special characters before searching
     const term = q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const profiles = await Profile.find({
-      $or: [
-        { username: { $regex: term, $options: "i" } },
-        { displayName: { $regex: term, $options: "i" } },
-      ],
-    })
-      .select("_id username displayName avatarUrl")
-      .sort({ username: 1, _id: 1 })
-      .limit(25)
-      .lean();
+    const normalizedQuery = q.trim().toLowerCase();
+
+    const profiles = await Profile.aggregate([
+      // Step 1: Find all matching profiles
+      {
+        $match: {
+          $or: [
+            { username: { $regex: term, $options: "i" } },
+            { displayName: { $regex: term, $options: "i" } },
+          ],
+        },
+      },
+
+      // Step 2: Assign a relevance score to each profile
+      {
+        $addFields: {
+          relevance: {
+            $switch: {
+              branches: [
+                // Exact username match
+                {
+                  case: {
+                    $eq: ["$username", normalizedQuery],
+                  },
+                  then: 6,
+                },
+
+                // Username starts with the query
+                {
+                  case: {
+                    $regexMatch: {
+                      input: "$username",
+                      regex: `^${term}`,
+                      options: "i",
+                    },
+                  },
+                  then: 5,
+                },
+
+                // Exact display name match
+                {
+                  case: {
+                    $eq: [{ $toLower: "$displayName" }, normalizedQuery],
+                  },
+                  then: 4,
+                },
+
+                // Display name starts with the query
+                {
+                  case: {
+                    $regexMatch: {
+                      input: "$displayName",
+                      regex: `^${term}`,
+                      options: "i",
+                    },
+                  },
+                  then: 3,
+                },
+
+                // Username contains the query
+                {
+                  case: {
+                    $regexMatch: {
+                      input: "$username",
+                      regex: term,
+                      options: "i",
+                    },
+                  },
+                  then: 2,
+                },
+              ],
+
+              // Display name contains the query
+              default: 1,
+            },
+          },
+        },
+      },
+
+      // Step 3: Sort by relevance, then alphabetically
+      {
+        $sort: {
+          relevance: -1,
+          username: 1,
+          _id: 1,
+        },
+      },
+
+      // Step 4: Return the 25 most relevant profiles
+      { $limit: 25 },
+
+      // Step 5: Return only allowed public fields
+      {
+        $project: {
+          _id: 1,
+          username: 1,
+          displayName: 1,
+          avatarUrl: 1,
+        },
+      },
+    ]);
 
     return res.json({ profiles });
   } catch (error) {
