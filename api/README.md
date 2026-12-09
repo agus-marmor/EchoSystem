@@ -119,7 +119,8 @@ Mobile authentication integration still requires separate verification.
 ## API reference
 
 With the local API running, open [Swagger UI](http://localhost:5000/docs/)
-to browse and try music search, reviews, likes, comments, and friendships.
+to browse and try music search, reviews, likes, comments, and friendships,
+user search, and public profile retrieval.
 
 The [OpenAPI spec](./openapi.yaml) is the reference for those endpoints.
 For operations that require a session, sign in through the local frontend
@@ -157,6 +158,8 @@ Do not log or commit returned session tokens.
 | GET | `/api/profile/me` | Read the authenticated user's profile |
 | POST | `/api/profile` | Legacy profile creation; deprecated for new clients |
 | PATCH | `/api/profile/me` | Update the authenticated user's profile |
+| GET | `/api/profile/search` | Search profiles by username or display name with relevance ranking (authentication required) |
+| GET | `/api/public-profiles/:id` | Retrieve a public profile by its MongoDB profile ID |
 | GET	| `/api/music/search` |	Search Deezer tracks with pagination
 | POST | `/api/reviews` | Create a review for a Deezer track (authentication required) |
 | GET | `/api/reviews` | List reviews by song, profile, or Deezer track |
@@ -501,6 +504,133 @@ PATCH for changes.
 Local Compose applies collection validators and indexes before the API starts.
 See the [database guide](../database/README.md) for setup and optional demo data.
 
+### User search
+
+`GET /api/profile/search?q=music` allows authenticated users
+to find other profiles by username or display name.
+
+**Query parameters:**
+
+| Parameter | Required | Rules |
+|---|---|---|
+| `q` | Yes | Search text containing 2–50 characters after trimming |
+
+**Search behavior:**
+
+- Supports partial username and display name matching.
+- Matching is case-insensitive.
+- Leading and trailing whitespace is removed.
+- Regular expression metacharacters are treated as literal text.
+- Returns up to 25 profiles after relevance sorting.
+- Returns an empty profiles array when no matches are found.
+
+**Relevance ranking:**
+
+Results are ranked in the following order:
+
+1. Exact username match.
+2. Username prefix match.
+3. Exact display name match.
+4. Display name prefix match.
+5. Username substring match.
+6. Display name substring match.
+
+Profiles with equal relevance are sorted by username ascending,
+then by profile ID ascending.
+
+**Example request:**
+
+```http
+GET /api/profile/search?q=music
+```
+
+**Example response:**
+
+```json
+{
+  "profiles": [
+    {
+      "_id": "507f1f77bcf86cd799439011",
+      "username": "music",
+      "displayName": "Music Fan",
+      "avatarUrl": "https://example.com/avatar.png"
+    },
+    {
+      "_id": "507f1f77bcf86cd799439012",
+      "username": "music_lover",
+      "displayName": "Alice Smith"
+    }
+  ]
+}
+```
+
+Only `_id`, `username`, `displayName`, and optional `avatarUrl`
+are returned. Private account information and internal relevance
+scores are excluded.
+
+**Response codes:**
+
+| Status | Meaning |
+|---|---|
+| 200 | Search completed successfully |
+| 400 | Missing or invalid search query |
+| 401 | Authentication required |
+| 500 | Unexpected server error |
+
+### Public profile retrieval
+
+`GET /api/public-profiles/:id` retrieves a specific user's
+public profile without requiring authentication.
+
+The endpoint uses the MongoDB profile `_id`, not the authentication
+`userId` or username.
+
+**Example request:**
+
+```http
+GET /api/public-profiles/507f1f77bcf86cd799439011
+```
+
+**Example response:**
+
+```json
+{
+  "profile": {
+    "_id": "507f1f77bcf86cd799439011",
+    "username": "music",
+    "displayName": "Music Fan",
+    "bio": "Discovering new albums.",
+    "avatarUrl": "https://example.com/avatar.png",
+    "favoriteGenres": ["Jazz", "Rock"]
+  }
+}
+```
+
+**Endpoint behavior:**
+
+- Returns only explicitly allowed public profile fields.
+- Optional fields may be absent when not configured.
+- Excludes userId, authentication records, timestamps,
+  and internal fields.
+- Reflects profile updates in subsequent requests.
+- Preserves existing profile URLs when a username changes.
+
+Clients can use the profile ID returned by user search,
+friendships, or review author information to retrieve the
+complete public profile.
+
+Reviews authored by the profile can be retrieved separately
+through `GET /api/reviews?profileId=<profile ID>`.
+
+**Response codes:**
+
+| Status | Meaning |
+|---|---|
+| 200 | Public profile retrieved successfully |
+| 400 | Invalid MongoDB profile ID |
+| 404 | Profile not found |
+| 500 | Unexpected server error |
+
 ### Friendships
 
 All friendship endpoints require authentication. The acting profile
@@ -796,6 +926,57 @@ unique indexes, and atomic conditional operations can be verified.
 Tests use the separate `echosystem_test` database.
 Test records are cleaned up automatically.
 
+### Public profile and user search endpoint tests
+
+The public profile and user search endpoints use Vitest,
+Supertest, and a dedicated MongoDB test database.
+
+Run the public profile retrieval tests from `api/`:
+
+```bash
+npm run test:public-profiles:route
+```
+
+The public profile tests cover:
+
+- Retrieving profiles without authentication.
+- Returning only explicitly allowed public fields.
+- Retrieving profiles without optional fields.
+- Rejecting malformed MongoDB profile IDs.
+- Returning 404 for valid but nonexistent profile IDs.
+- Reflecting authenticated profile edits and username changes.
+- Preserving public profile IDs after updates.
+
+Run the user search tests:
+
+```bash
+npm run test:profile-search:route
+```
+
+The user search tests cover:
+
+- Authentication requirements.
+- Missing, short, long, blank, and repeated search queries.
+- Partial username and display name matching.
+- Case-insensitive matching and whitespace normalization.
+- Returning only allowed search fields.
+- Returning an empty array when no profiles match.
+- Escaping regular expression metacharacters.
+- Ranking all six match types by relevance.
+- Alphabetical tie-breaking for equal relevance scores.
+- Applying the 25-result limit after relevance sorting.
+
+The tests use real MongoDB operations and existing authentication
+helpers. Temporary test records are cleaned up automatically.
+
+All tests use the isolated `echosystem_test` database.
+
+Run the complete API test suite:
+
+```bash
+npm test
+```
+
 ## Code organization
 
 | Path | Responsibility |
@@ -818,6 +999,10 @@ Test records are cleaned up automatically.
 | `tests/integration/reviews.route.test.js` | Integration tests for review creation, transaction rollback, and concurrency |
 | `routes/friendships.js` | Friendship endpoints, participant authorization, and relationship state transitions |
 | `tests/integration/friendships.route.test.js` | Integration tests for friendships, automatic retries, permissions, and concurrency |
+| `routes/profile.js` | Authenticated profile settings and relevance-ranked user search |
+| `routes/public-profiles.js` | Public profile retrieval by MongoDB profile ID |
+| `tests/integration/profile-search.route.test.js` | Integration tests for user search, validation, privacy, relevance ranking, and result limits |
+| `tests/integration/public-profiles.route.test.js` | Integration tests for public profile retrieval, validation, privacy, and profile updates |
 
 The Better Auth handler must be mounted before `express.json()`.
 
