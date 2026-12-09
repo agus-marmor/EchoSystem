@@ -35,7 +35,7 @@ const tabs = [
   { id: "home", label: "Home", icon: "home-outline", activeIcon: "home" },
   { id: "search", label: "Discover", icon: "search-outline", activeIcon: "search" },
   { id: "friends", label: "Friends", icon: "people-outline", activeIcon: "people" },
-  { id: "profile", label: "Profile" },
+  { id: "profile", label: "Profile", icon: "person-outline", activeIcon: "person" },
   { id: "shuffle", label: "Echo Shuffle", icon: "shuffle" },
 ];
 
@@ -85,17 +85,11 @@ function Header({ screen, onNavigate, user, onEndSession, navigationDisabled }) 
                 (pressed || navigationDisabled) && styles.pressed,
               ]}
             >
-              {icon ? (
-                <Ionicons
-                  name={selected ? activeIcon ?? icon : icon}
-                  size={19}
-                  color={selected || id === "shuffle" ? colors.lime : colors.lavender}
-                />
-              ) : (
-                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <EchoAvatar name={user?.name} uri={user?.image} size={22} />
-                </View>
-              )}
+              <Ionicons
+                name={selected ? activeIcon ?? icon : icon}
+                size={19}
+                color={selected || id === "shuffle" ? colors.lime : colors.lavender}
+              />
               <Text style={[
                 styles.tabLabel,
                 (selected || id === "shuffle") && styles.tabLabelActive,
