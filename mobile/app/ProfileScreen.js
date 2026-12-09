@@ -9,7 +9,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { EchoAvatar, EchoButton, SignalBackdrop } from "./EchoUI";
 import { colors } from "./theme";
-import CircleNotice from "./CircleNotice";
+import { FriendCircle } from "./FriendsScreen";
 
 export default function ProfileScreen({
   account,
@@ -19,6 +19,9 @@ export default function ProfileScreen({
   onOpenSettings,
   onViewReviews,
   onWriteReview,
+  social,
+  onOpenFriends,
+  onOpenListener,
 }) {
   const profile = account?.profile;
   const displayName = profile?.displayName || account?.user?.name || "";
@@ -105,9 +108,8 @@ export default function ProfileScreen({
         </View>
       )}
       {profile && (
-        <CircleNotice title="My circle">
-          Friends and recommendations will appear here when social features are ready.
-        </CircleNotice>
+        <FriendCircle social={social} profileId={profile._id}
+          onOpenFriends={onOpenFriends} onOpenListener={onOpenListener} />
       )}
     </ScrollView>
   );

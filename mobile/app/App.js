@@ -6,6 +6,7 @@ import {
   Pressable,
   ActivityIndicator,
   Alert,
+  BackHandler,
   Modal,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
@@ -23,6 +24,8 @@ import LoginScreen from "./LoginScreen";
 import MusicScreen from "./MusicScreen";
 import HomeScreen from "./HomeScreen";
 import ShuffleScreen from "./ShuffleScreen";
+import FriendsScreen, { useFriendships } from "./FriendsScreen";
+import ListenerScreen from "./ListenerScreen";
 import { EchoAvatar, EchoBrand } from "./EchoUI";
 import { loadAccount } from "./api-client";
 import { colors } from "./theme";
@@ -31,7 +34,8 @@ import { authClient } from "./auth-client";
 const tabs = [
   { id: "home", label: "Home", icon: "home-outline", activeIcon: "home" },
   { id: "search", label: "Discover", icon: "search-outline", activeIcon: "search" },
-  { id: "profile", label: "Profile" },
+  { id: "friends", label: "Friends", icon: "people-outline", activeIcon: "people" },
+  { id: "profile", label: "Profile", icon: "person-outline", activeIcon: "person" },
   { id: "shuffle", label: "Echo Shuffle", icon: "shuffle" },
 ];
 
@@ -81,17 +85,11 @@ function Header({ screen, onNavigate, user, onEndSession, navigationDisabled }) 
                 (pressed || navigationDisabled) && styles.pressed,
               ]}
             >
-              {icon ? (
-                <Ionicons
-                  name={selected ? activeIcon ?? icon : icon}
-                  size={19}
-                  color={selected || id === "shuffle" ? colors.lime : colors.lavender}
-                />
-              ) : (
-                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <EchoAvatar name={user?.name} uri={user?.image} size={22} />
-                </View>
-              )}
+              <Ionicons
+                name={selected ? activeIcon ?? icon : icon}
+                size={19}
+                color={selected || id === "shuffle" ? colors.lime : colors.lavender}
+              />
               <Text style={[
                 styles.tabLabel,
                 (selected || id === "shuffle") && styles.tabLabelActive,
@@ -156,9 +154,11 @@ function SignedInScreens({ user, onEndSession }) {
   const [profileSaving, setProfileSaving] = useState(false);
   const [homeAction, setHomeAction] = useState(null);
   const [discoverGenre, setDiscoverGenre] = useState();
+  const [listenerId, setListenerId] = useState(null);
   const profileRequest = useRef(null);
   const profileSave = useRef(null);
   const profile = account?.profile;
+  const social = useFriendships(profile?._id, onEndSession);
   const headerUser = profile
     ? { name: profile.displayName || user.name, image: profile.avatarUrl }
     : user;
@@ -201,15 +201,31 @@ function SignedInScreens({ user, onEndSession }) {
     return () => profileRequest.current?.abort();
   }, [reloadProfile]);
 
+  useEffect(() => {
+    if (!listenerId) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      setListenerId(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [listenerId]);
+
   function navigate(nextScreen, genre) {
     if (profileSave.current || (nextScreen === "profileSettings" && screen === nextScreen)) return;
 
     setHomeAction(null);
+    setListenerId(null);
     if (nextScreen === "search") setDiscoverGenre(genre);
     setScreen(nextScreen);
+    if (nextScreen === "friends" && screen !== nextScreen && !social.busy) social.reload();
     if (nextScreen === "profile" || nextScreen === "profileSettings") {
       void reloadProfile();
     }
+  }
+
+  function openListener(id) {
+    if (id === profile?._id) navigate("profile");
+    else if (id) setListenerId(id);
   }
 
   function openMyReviews(action) {
@@ -235,46 +251,65 @@ function SignedInScreens({ user, onEndSession }) {
         navigationDisabled={profileSaving}
       />
 
-      {screen === "profile" && (
-        <ProfileScreen
-          account={account}
-          loading={profileLoading}
-          problem={profileError}
-          onReload={reloadProfile}
-          onOpenSettings={() => navigate("profileSettings")}
-          onViewReviews={() => openMyReviews("reviews")}
-          onWriteReview={() => openMyReviews("write")}
-        />
-      )}
+      <View style={listenerId ? styles.hidden : styles.root}>
+        {screen === "profile" && (
+          <ProfileScreen
+            account={account}
+            loading={profileLoading}
+            problem={profileError}
+            onReload={reloadProfile}
+            onOpenSettings={() => navigate("profileSettings")}
+            onViewReviews={() => openMyReviews("reviews")}
+            onWriteReview={() => openMyReviews("write")}
+            social={social}
+            onOpenFriends={() => navigate("friends")}
+            onOpenListener={openListener}
+          />
+        )}
 
-      {screen === "profileSettings" && (
-        <ProfileSettingsScreen
-          profile={profile}
-          loading={profileLoading}
-          problem={profileError}
-          onReload={reloadProfile}
-          onBack={() => navigate("profile")}
-          onEndSession={onEndSession}
-          onProfileChange={applyProfileChange}
-          saveRequest={profileSave}
-          saving={profileSaving}
-          onSavingChange={setProfileSaving}
-        />
-      )}
+        {screen === "profileSettings" && (
+          <ProfileSettingsScreen
+            profile={profile}
+            loading={profileLoading}
+            problem={profileError}
+            onReload={reloadProfile}
+            onBack={() => navigate("profile")}
+            onEndSession={onEndSession}
+            onProfileChange={applyProfileChange}
+            saveRequest={profileSave}
+            saving={profileSaving}
+            onSavingChange={setProfileSaving}
+          />
+        )}
 
-      {screen === "search" && <MusicScreen initialGenre={discoverGenre} onEndSession={onEndSession} />}
+        {screen === "search" && <MusicScreen initialGenre={discoverGenre} onEndSession={onEndSession} />}
 
-      {screen === "shuffle" && <ShuffleScreen onEndSession={onEndSession} />}
+        {screen === "shuffle" && <ShuffleScreen onEndSession={onEndSession} />}
 
-      {screen === "home" && (
-        <HomeScreen
-          key={homeAction ?? "community"}
-          profileId={profile?._id}
-          onEndSession={onEndSession}
-          onDiscover={(genre) => navigate("search", genre)}
-          startWithMyReviews={homeAction !== null}
-          startReview={homeAction === "write"}
-        />
+        {screen === "friends" && (
+          <FriendsScreen social={social} profileId={profile?._id}
+            onOpenListener={openListener} onEndSession={onEndSession} />
+        )}
+
+        {screen === "home" && (
+          <HomeScreen
+            key={homeAction ?? "community"}
+            profileId={profile?._id}
+            onEndSession={onEndSession}
+            onDiscover={(genre) => navigate("search", genre)}
+            social={social}
+            onOpenFriends={() => navigate("friends")}
+            onOpenListener={openListener}
+            startWithMyReviews={homeAction !== null}
+            startReview={homeAction === "write"}
+          />
+        )}
+      </View>
+
+      {listenerId && (
+        <ListenerScreen key={listenerId} id={listenerId} profileId={profile?._id}
+          social={social} onBack={() => setListenerId(null)} onOpenListener={openListener}
+          onEndSession={onEndSession} />
       )}
     </>
   );
@@ -371,6 +406,9 @@ export default function App() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  hidden: {
+    display: "none",
   },
   safeArea: {
     flex: 1,

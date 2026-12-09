@@ -13,7 +13,6 @@ import { getCommunityRatings, searchSongs } from "./api-client";
 import { EchoButton, SignalBackdrop, SignalWave } from "./EchoUI";
 import GenreChips from "./GenreChips";
 import { DEFAULT_GENRE } from "./genres";
-import CircleNotice from "./CircleNotice";
 import { ReviewComposer, SongArtwork } from "./ReviewComponents";
 import { colors } from "./theme";
 
@@ -201,9 +200,6 @@ export default function MusicScreen({ initialGenre, onEndSession }) {
           {!loading && !error && hasMore && (
             <EchoButton size="sm" emphasis="outline" onPress={loadMore}>Load more</EchoButton>
           )}
-          <CircleNotice heading="Social features coming soon">
-            Friend activity and reviews will appear here when available.
-          </CircleNotice>
         </View>
       }
     />

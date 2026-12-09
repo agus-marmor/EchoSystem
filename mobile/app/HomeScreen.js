@@ -11,9 +11,9 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { EchoButton, EchoChip } from "./EchoUI";
 import { colors } from "./theme";
-import { getCommunityFeed, getProfileReviews } from "./api-client";
+import { getCommunityFeed, getFriendsFeed, getProfileReviews } from "./api-client";
 import { ReviewCard, ReviewComposer } from "./ReviewComponents";
-import CircleNotice from "./CircleNotice";
+import { FriendCircle } from "./FriendsScreen";
 import GenreChips from "./GenreChips";
 
 const sortOptions = [
@@ -26,6 +26,9 @@ export default function HomeScreen({
   profileId,
   onEndSession,
   onDiscover,
+  social,
+  onOpenFriends,
+  onOpenListener,
   startWithMyReviews = false,
   startReview = false,
 }) {
@@ -52,7 +55,7 @@ export default function HomeScreen({
       try {
         const result = feedMode === "mine"
           ? await getProfileReviews(profileId, page, signal)
-          : await getCommunityFeed(page, signal);
+          : await (feedMode === "friends" ? getFriendsFeed : getCommunityFeed)(page, signal);
         if (signal.aborted) return;
 
         setReviews((previous) => {
@@ -62,8 +65,10 @@ export default function HomeScreen({
           return [...previous, ...result.reviews.filter((review) => !loaded.has(review._id))];
         });
         setHasMore(result.hasMore && page < 1000);
-      } catch {
-        if (!signal.aborted) setError("Could not load reviews. Try again.");
+      } catch (problem) {
+        if (signal.aborted) return;
+        if (problem.status === 401) void onEndSession(true);
+        else setError(problem.message || "Could not load reviews. Try again.");
       } finally {
         if (!signal.aborted) setLoading(false);
       }
@@ -78,7 +83,7 @@ export default function HomeScreen({
     }
 
     return () => controller.abort();
-  }, [feedMode, profileId, requestPage]);
+  }, [feedMode, profileId, requestPage, onEndSession]);
 
   function selectFeed(mode) {
     if (mode === feedMode) return;
@@ -124,6 +129,7 @@ export default function HomeScreen({
           review={item}
           profileId={profileId}
           onEndSession={onEndSession}
+          onOpenListener={onOpenListener}
           onUpdated={(updated) => setReviews((items) => items.map((old) =>
             old._id === updated._id ? { ...old, ...updated } : old
           ))}
@@ -170,7 +176,7 @@ export default function HomeScreen({
 
           <View style={styles.filters}>
             <Text accessibilityRole="header" style={styles.heading}>
-              {feedMode === "mine" ? "My reviews" : "Community reviews"}
+              {{ community: "Community reviews", mine: "My reviews", friends: "Friends’ reviews" }[feedMode]}
             </Text>
             <View style={styles.row}>
               <EchoChip
@@ -179,11 +185,13 @@ export default function HomeScreen({
                 onPress={() => selectFeed("community")}
               />
               <EchoChip
-                label="My reviews"
+                label="Me"
                 selected={feedMode === "mine"}
                 disabled={!profileId}
                 onPress={() => selectFeed("mine")}
               />
+              <EchoChip label="Friends" selected={feedMode === "friends"}
+                disabled={!profileId} onPress={() => selectFeed("friends")} />
             </View>
             <View style={styles.filterField}>
               <Ionicons name="search-outline" size={18} color={colors.lavender} />
@@ -226,14 +234,18 @@ export default function HomeScreen({
           <Text style={styles.emptyTitle}>
             {reviews.length
               ? "No matching reviews"
-              : feedMode === "mine" ? "No reviews yet" : "No community reviews yet"}
+              : { community: "No community reviews yet", mine: "No reviews yet", friends: "No reviews from friends yet" }[feedMode]}
           </Text>
           {!reviews.length && (
             <>
               <Text style={[styles.muted, styles.centered]}>
-                Find a song you love and share what makes it special.
+                {feedMode === "friends"
+                  ? "Add listeners to see their reviews here."
+                  : "Find a song you love and share what makes it special."}
               </Text>
-              <EchoButton size="sm" emphasis="outline" onPress={() => onDiscover()}>Explore music</EchoButton>
+              {feedMode === "friends" ? (
+                <EchoButton size="sm" emphasis="outline" onPress={onOpenFriends}>Find friends</EchoButton>
+              ) : <EchoButton size="sm" emphasis="outline" onPress={() => onDiscover()}>Explore music</EchoButton>}
             </>
           )}
         </View>
@@ -263,7 +275,8 @@ export default function HomeScreen({
             <Text style={styles.muted}>Choose a genre to see tracks and community ratings in Discover.</Text>
             <GenreChips onChoose={onDiscover} />
           </View>
-          <CircleNotice>Your community will show up here once it’s connected.</CircleNotice>
+          <FriendCircle title="Your circle" social={social} profileId={profileId}
+            onOpenFriends={onOpenFriends} onOpenListener={onOpenListener} />
         </View>
       }
     />
