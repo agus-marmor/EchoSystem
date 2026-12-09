@@ -39,6 +39,14 @@ export function getCommunityFeed(page, signal) {
   return request(`/api/feed?page=${page}&limit=20`, { signal });
 }
 
+export function getFriendsFeed(page, signal) {
+  return sessionRequest(`/api/feed?scope=friends&page=${page}&limit=20`, { signal });
+}
+
+export function getPublicProfile(profileId, signal) {
+  return request(`/api/public-profiles/${encodeURIComponent(profileId)}`, { signal });
+}
+
 export async function getCommunityRatings(trackIds, signal) {
   const ratings = {};
   const ids = [...new Set(trackIds)];
@@ -70,6 +78,39 @@ export function getProfileReviews(profileId, page, signal) {
 async function sessionRequest(path, options) {
   const cookie = await authClient.getCookie();
   return request(path, { ...options, cookie });
+}
+
+export async function getFriendships(status, direction, signal) {
+  const friendships = [];
+  for (let page = 1; page <= 1000; page++) {
+    const params = new URLSearchParams({ status, page: String(page), limit: "25" });
+    if (direction) params.set("direction", direction);
+    const result = await sessionRequest(`/api/friendships?${params}`, { signal });
+    friendships.push(...result.friendships);
+    if (!result.hasMore) break;
+  }
+  return friendships;
+}
+
+export function searchProfiles(query, signal) {
+  const params = new URLSearchParams({ q: query });
+  return sessionRequest(`/api/profile/search?${params}`, { signal });
+}
+
+export function sendFriendRequest(recipientId, signal) {
+  return sessionRequest("/api/friendships", {
+    method: "POST", body: { recipientId }, signal,
+  });
+}
+
+export function respondToFriendRequest(id, status, signal) {
+  return sessionRequest(`/api/friendships/${encodeURIComponent(id)}`, {
+    method: "PATCH", body: { status }, signal,
+  });
+}
+
+export function removeFriendship(id, signal) {
+  return sessionRequest(`/api/friendships/${encodeURIComponent(id)}`, { method: "DELETE", signal });
 }
 
 export function createReview(input, signal) {

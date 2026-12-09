@@ -299,7 +299,7 @@ function AuthorActions({ text, rating, onSave, onDelete, onEndSession, disabled 
   );
 }
 
-function ReviewComments({ reviewId, profileId, onEndSession }) {
+function ReviewComments({ reviewId, profileId, onEndSession, onOpenListener }) {
   const [comments, setComments] = useState([]);
   const [requestPage, setRequestPage] = useState({ number: 1 });
   const [hasMore, setHasMore] = useState(false);
@@ -388,7 +388,13 @@ function ReviewComments({ reviewId, profileId, onEndSession }) {
       <Text accessibilityRole="header" style={styles.name}>Comments</Text>
       {comments.map((comment) => (
         <View key={comment._id} style={styles.comment}>
-          <Text style={styles.name}>{comment.author?.displayName || "Deleted listener"}</Text>
+          <Text
+            accessibilityRole={comment.author && onOpenListener ? "link" : undefined}
+            onPress={comment.author && onOpenListener ? () => onOpenListener(comment.profileId) : undefined}
+            style={styles.name}
+          >
+            {comment.author?.displayName || "Deleted listener"}
+          </Text>
           <Text style={styles.reviewText}>{comment.text}</Text>
           {!!profileId && comment.profileId === profileId && (
             <AuthorActions
@@ -462,7 +468,7 @@ function ReviewComments({ reviewId, profileId, onEndSession }) {
   );
 }
 
-export function ReviewCard({ review, profileId, onUpdated, onDeleted, onEndSession }) {
+export function ReviewCard({ review, profileId, onUpdated, onDeleted, onEndSession, onOpenListener }) {
   const [likes, setLikes] = useState(null);
   const [likeError, setLikeError] = useState("");
   const [reload, setReload] = useState(0);
@@ -518,7 +524,11 @@ export function ReviewCard({ review, profileId, onUpdated, onDeleted, onEndSessi
       <View style={styles.row}>
         <EchoAvatar name={name} uri={author?.avatarUrl} />
         <View style={styles.songInfo}>
-          <Text style={styles.name}>{name}</Text>
+          <Text accessibilityRole={author && onOpenListener ? "link" : undefined}
+            onPress={author && onOpenListener ? () => onOpenListener(review.profileId) : undefined}
+            style={styles.name}>
+            {name}
+          </Text>
           <Text style={styles.detail}>
             {author ? `@${author.username} · ` : ""}{new Date(review.createdAt).toLocaleDateString()}
           </Text>
@@ -586,7 +596,8 @@ export function ReviewCard({ review, profileId, onUpdated, onDeleted, onEndSessi
           }}
         />
       )}
-      {showComments && <ReviewComments reviewId={reviewId} profileId={profileId} onEndSession={onEndSession} />}
+      {showComments && <ReviewComments reviewId={reviewId} profileId={profileId}
+        onEndSession={onEndSession} onOpenListener={onOpenListener} />}
     </View>
   );
 }
