@@ -62,6 +62,41 @@ The phone must be able to open the API's `/health` endpoint. The Metro tunnel de
 
 Run `node --test mobile/tests/genres.test.mjs` from the repository root with Node 24 to check the mobile, web and API genre catalogs together.
 
+## Google sign-in with Better Auth
+
+The **Continue with Google** button uses Better Auth's Expo plugin to open Google
+in the browser and return to `echosystem://`. The app confirms the session before
+showing the signed-in screens. Google credentials remain on the API server.
+
+Use an installed development build for this flow. Expo Go cannot register the
+EchoSystem callback scheme; its Google button explains this requirement.
+Email/password sign-in still works in Expo Go.
+
+From `mobile/app`, build an Android development APK, install it on the phone,
+and then start Metro for the development client:
+
+```bash
+npx eas-cli build --platform android --profile development
+npx expo start --dev-client --tunnel
+```
+
+Set `EXPO_PUBLIC_API_URL` to the reachable API before building and starting Metro
+(for production API testing, `https://api.echosystem.social`). Ensure the same
+value is available to the EAS build, through its environment settings or build
+configuration; an ignored `.env.local` file is not uploaded to EAS. The phone must
+reach that API over the network.
+
+On the API, configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and
+`BETTER_AUTH_URL`. The Google OAuth **web application** client must allow
+`<BETTER_AUTH_URL>/api/auth/callback/google` as its redirect URI (for the deployed
+API, `https://api.echosystem.social/api/auth/callback/google`). The existing
+`echosystem://` trusted origin allows the subsequent return to the app.
+This flow does not use the older `/mobile-login` device approval page.
+
+Check successful login, cancelling the browser, restarting the app to restore
+the session, calling a protected endpoint, and logout on a real development
+build. Run `node --test mobile/tests/*.test.mjs` for the local automated checks.
+
 ## Editing
 
 Edit files under mobile/app.
