@@ -18,7 +18,7 @@ tags:
   - name: System
     description: API health checks.
   - name: Profile
-    description: Current account and profile settings.
+    description: Current account, profile settings, user search, and public profile retrieval.
   - name: Authentication
     description:
       Better Auth operations used by EchoSystem clients and browser flows. See the Better Auth
@@ -738,6 +738,140 @@ paths:
           description: Recent sign-in and verified email required, or origin rejected.
         "404":
           description: Account deletion is disabled.
+        "500":
+          description: Unexpected server error.
+  /api/profile/search:
+    get:
+      operationId: searchProfiles
+      summary: Search user profiles
+      description: >
+        Searches profiles by partial username or display name.
+        Search text is trimmed and matched case-insensitively.
+        Regular expression metacharacters are treated as literal text.
+
+        Results are ranked by relevance in the following order:
+        exact username, username prefix, exact display name,
+        display name prefix, username substring, and display name
+        substring.
+
+        Profiles with equal relevance are ordered by username
+        ascending, then by profile ID ascending.
+        Returns up to 25 matching profiles after relevance sorting.
+        Only explicitly allowed public fields are returned.
+      tags: [Profile]
+      security:
+        - SessionCookie: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: >
+            Search text containing 2-50 characters after trimming.
+            Must be supplied as a single query parameter.
+          schema:
+            type: string
+          example: music
+      responses:
+        "200":
+          description: >
+            Matching profiles ordered by relevance.
+            Returns an empty profiles array when no matches exist.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [profiles]
+                properties:
+                  profiles:
+                    type: array
+                    maxItems: 25
+                    items:
+                      $ref: "#/components/schemas/ProfileSearchItem"
+              example:
+                profiles:
+                  - _id: "507f1f77bcf86cd799439011"
+                    username: music
+                    displayName: Music Fan
+                    avatarUrl: "https://example.com/avatar.png"
+                  - _id: "507f1f77bcf86cd799439012"
+                    username: music_lover
+                    displayName: Alice Smith
+        "400":
+          description: Missing or invalid search query.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: Provide a search from 2 to 50 characters
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "500":
+          description: Unexpected server error.
+  /api/public-profiles/{id}:
+    get:
+      operationId: getPublicProfile
+      summary: Retrieve a public profile by ID
+      description: >
+        Retrieves a specific public profile using its MongoDB profile ID.
+        Authentication is not required.
+
+        Only public profile fields are returned.
+        Authentication records, userId, timestamps, and internal
+        fields are excluded.
+
+        Profile edits are reflected in subsequent requests.
+        Changing a username does not change the profile ID,
+        so existing public profile links remain valid.
+      tags: [Profile]
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: >
+            Unique MongoDB profile ID containing 24 hexadecimal
+            characters. This is the profile _id, not the authentication
+            userId or username.
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: Public profile retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [profile]
+                properties:
+                  profile:
+                    $ref: "#/components/schemas/PublicProfile"
+              example:
+                profile:
+                  _id: "507f1f77bcf86cd799439011"
+                  username: music
+                  displayName: Music Fan
+                  bio: Discovering new albums.
+                  avatarUrl: "https://example.com/avatar.png"
+                  favoriteGenres: [Jazz, Rock]
+        "400":
+          description: Malformed profile ID.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: Invalid profile ID
+        "404":
+          description: Profile not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: Profile not found
         "500":
           description: Unexpected server error.
   /api/profile/me:
@@ -1947,6 +2081,58 @@ components:
       required: [error]
       properties:
         error: { type: string }
+
+    ProfileSearchItem:
+      type: object
+      additionalProperties: false
+      required: [_id, username, displayName]
+      properties:
+        _id:
+          $ref: "#/components/schemas/ObjectId"
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: "^[a-z0-9_]+$"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        avatarUrl:
+          type: string
+          maxLength: 2048
+          description: Public avatar URL or an empty string.
+
+    PublicProfile:
+      type: object
+      additionalProperties: false
+      required: [_id, username, displayName]
+      properties:
+        _id:
+          $ref: "#/components/schemas/ObjectId"
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: "^[a-z0-9_]+$"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        bio:
+          type: string
+          maxLength: 500
+        avatarUrl:
+          type: string
+          maxLength: 2048
+          description: Public avatar URL or an empty string.
+        favoriteGenres:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
 
     PublicAuthor:
       type: object
