@@ -198,3 +198,7 @@ you are editing files under `/workspace/web`.
 The editor container is defined in `.devcontainer/compose.yaml`.
 Commands using only the root Compose file may report it as an orphan.
 Do not use `--remove-orphans` while using the Dev Container.
+
+
+### License
+EchoSystem’s source code is published for viewing and portfolio review. No permission is granted to reuse, modify, redistribute, or deploy it without prior written permission from the copyright holders, except as permitted by applicable law or GitHub’s Terms of Service. Third-party components remain subject to their respective licenses.
